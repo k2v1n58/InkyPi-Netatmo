@@ -435,7 +435,7 @@ class Netatmo(BasePlugin):
             "t": t,
             "units": ulabels,
             "stale": stale,
-            "station_name": device.get("station_name") or t.get("station_fallback", "Netatmo"),
+            "station_name": h.setting_str(settings, "station_name") or device.get("station_name") or t.get("station_fallback", "Netatmo"),
             "date_text": date_text,
             "show_refresh_time": flag("displayRefreshTime"),
             "refresh_clock": now.strftime(time_fmt),
