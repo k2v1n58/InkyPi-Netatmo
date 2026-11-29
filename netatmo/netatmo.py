@@ -140,7 +140,7 @@ class Netatmo(BasePlugin):
         if ts is None or temp is None:
             return
         entry = self._cache.get("live_temp")
-        points = [p for p in (entry["value"] if entry else []) if p[0] > time.time() - 86400 and p[0] != ts]
+        points = [p for p in (entry["value"] if entry else []) if p[0] > time.time() - 26 * 3600 and p[0] != ts]
         self._cache.put("live_temp", points + [[int(ts), temp]])
 
     def _history(self, key, interval, fetch):
@@ -170,11 +170,11 @@ class Netatmo(BasePlugin):
             # A local reading does not replace an hourly Netatmo average
             if all(abs(ts - other) > 1800 for other in merged):
                 merged[int(ts)] = v
-        cutoff = time.time() - 86400
+        cutoff = time.time() - 26 * 3600
         return sorted((ts, v) for ts, v in merged.items() if ts >= cutoff)
 
     def _rain_history(self, device_config, device, module):
-        cutoff = time.time() - 86400
+        cutoff = time.time() - 26 * 3600
         points = self._history(
             f"rain_hist:{module.get('_id')}", RAIN_HISTORY_INTERVAL,
             lambda: self._client.get_rain_history(device_config, device.get("_id"), module.get("_id")))
@@ -241,7 +241,7 @@ class Netatmo(BasePlugin):
                 forecast, current_icon = h.parse_forecast(
                     om, tr.get("days_abbr", []), tr.get("weather_codes", {}),
                     t.get("today", "Today"), bar_days=FORECAST_DAYS)
-                future_pts, future_precip = h.upcoming_hourly(om)
+                future_pts, future_precip = h.upcoming_hourly(om, hours=26)
                 hourly = h.hourly_series(om)
 
         outdoor_module = self._first_module(modules, "NAModule1")

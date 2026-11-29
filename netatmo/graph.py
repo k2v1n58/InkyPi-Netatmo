@@ -23,7 +23,6 @@ COLOR_FUTURE = "#1c5fd4"    # Forecast (Open-Meteo)
 COLOR_RAIN = "#1c5fd4"
 
 W, H = 760, 122
-PAD_X = 22                  # Horizontal margin so edge dots & labels never clip
 TEMP_TOP, TEMP_BOTTOM = 34, 88
 RAIN_MAX = 30               # Tallest rain bar
 SPAN = 24 * 3600            # Seconds on each side of "Now"
@@ -86,18 +85,36 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     """
     span = span_hours * 3600
     start, end = now_ts - span, now_ts + span
-    inner_w = W - 2 * PAD_X
     icon_step = max(int(icon_step or 3), 1)
 
-    past = sorted((ts, v) for ts, v in past if v is not None and start <= ts <= now_ts)
+    past_all = sorted((ts, v) for ts, v in past if v is not None and ts <= now_ts)
+    past = [(ts, v) for ts, v in past_all if ts >= start]
+    # Anchor left edge at `start` (interpolate if data exists before `start`, or
+    # extend cleanly if the oldest hourly reading is within 2h of `start`).
+    if past and past[0][0] > start:
+        v_start = _interp(past_all, start)
+        if v_start is not None:
+            past = [(start, v_start)] + past
+        elif past[0][0] - start <= 7200:
+            past = [(start, past[0][1])] + past
+
     # Skip forecast points too close (< 30 min) to `now_ts` when bridging from live
     # Netatmo reading, preventing a sharp vertical step right at "Now".
-    future_raw = sorted((ts, v) for ts, v in future if v is not None and now_ts < ts <= end)
+    future_all = sorted((ts, v) for ts, v in future if v is not None and ts > now_ts)
+    future_in = [(ts, v) for ts, v in future_all if ts <= end]
     if past and past[-1][0] == now_ts:
-        bridged = [p for p in future_raw if p[0] >= now_ts + 1800]
-        future = [past[-1]] + (bridged or future_raw)
+        bridged = [p for p in future_in if p[0] >= now_ts + 1800]
+        future = [past[-1]] + (bridged or future_in)
     else:
-        future = future_raw
+        future = future_in
+    # Anchor right edge at `end` (interpolate if forecast extends past `end`, or
+    # extend cleanly if the last forecast hour is within 2h of `end`).
+    if future and future[-1][0] < end:
+        v_end = _interp(future_all, end)
+        if v_end is not None:
+            future = future + [(end, v_end)]
+        elif end - future[-1][0] <= 7200:
+            future = future + [(end, future[-1][1])]
 
     allpts = past + [p for p in future if not past or p[0] > past[-1][0]]
     if len(allpts) < 2:
@@ -108,7 +125,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     trange = max(tmax - tmin, 2.0)
 
     def x_of(ts):
-        return PAD_X + (ts - start) / (end - start) * inner_w
+        return (ts - start) / (end - start) * W
 
     def y_of(v):
         return TEMP_TOP + (1 - (v - tmin) / trange) * (TEMP_BOTTOM - TEMP_TOP)
@@ -160,7 +177,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     wet = [(ts, mm, side) for ts, mm, side in rain if mm >= 0.1]
     if wet:
         scale = max(1.0, max(mm for _, mm, _ in wet))
-        bar_w = max(inner_w / (2 * span_hours) - 2, 4.0)
+        bar_w = max(W / (2 * span_hours) - 2, 4.0)
         for ts, mm, _side in wet:
             bh = max(mm / scale * RAIN_MAX, 3.0)
             rx = x_of(ts) - bar_w / 2
@@ -224,9 +241,10 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                 y,
                 y_of(yn) if yn is not None else None,
             )
+        x_raw = pct(x_of(ts), W)
         return {
             "kind": kind,
-            "x": pct(x_of(ts), W),
+            "x": round(min(max(x_raw, 2.5), 97.5), 2),
             "y": pct(y, H),
             "label": _fmt_temp(v),
             "pos": pos,
@@ -258,7 +276,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
             v = _interp(allpts, ts)
             if v is not None:
                 marks.append(mark("step", ts, v))
-        if local.hour % 3 == 0 and abs(x - 50) > 4.5:
+        if local.hour % 3 == 0 and 2.5 <= x <= 97.5 and abs(x - 50) > 4.5:
             is_minor = local.hour % 6 != 0
             if local.hour == 0 and days_abbr:
                 hours.append({"x": x, "label": days_abbr[local.weekday()], "day": True,
@@ -282,9 +300,10 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
             continue
         if show_icons and start < ts < end and e.get("code") is not None:
             local_h = datetime.fromtimestamp(ts, tz).hour
-            if local_h % icon_step == 0:
+            ix = pct(x_of(ts), W)
+            if local_h % icon_step == 0 and 1.2 <= ix <= 98.8:
                 icons.append({
-                    "x": pct(x_of(ts), W),
+                    "x": ix,
                     "icon": weather_icon_name(e["code"], is_day=e.get("is_day", True)),
                     "minor": local_h % (icon_step * 2) != 0,
                 })

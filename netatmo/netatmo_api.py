@@ -275,11 +275,11 @@ class NetatmoClient:
             logger.warning("Netatmo station '%s' not found, using the first one.", station_name)
         return devices[0]
 
-    def get_temperature_history(self, device_config, device_id, module_id=None, hours=24):
+    def get_temperature_history(self, device_config, device_id, module_id=None, hours=26):
         """Hourly temperatures for the past hours: list of (timestamp, °C)."""
         return self.get_history(device_config, device_id, module_id, "temperature", hours)
 
-    def get_rain_history(self, device_config, device_id, module_id, hours=24):
+    def get_rain_history(self, device_config, device_id, module_id, hours=26):
         """Hourly measured rainfall: list of (timestamp, mm)."""
         return self.get_history(device_config, device_id, module_id, "sum_rain", hours)
 
