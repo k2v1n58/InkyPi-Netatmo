@@ -32,7 +32,15 @@
     "graph_future": "Prévision",
     "rain_forecast_6h": "6h à venir",
     "stale": "Hors ligne - données en cache",
-    "feels_like": "Ressenti"
+    "feels_like": "Ressenti",
+    "sun": "Soleil",
+    "sunrise": "Lever",
+    "sunset": "Coucher",
+    "gust_short": "raf.",
+    "dew_short": "Rosée",
+    "uv": "UV",
+    "visibility": "Visibilité",
+    "air": "Air"
   },
   "days_abbr": [
     "Lun",
@@ -137,5 +145,13 @@
     "95": "Orage",
     "96": "Orage avec grêle",
     "99": "Fort orage avec grêle"
-  }
+  },
+  "aqi_scale": [
+    "Bon",
+    "Correct",
+    "Moyen",
+    "Mauvais",
+    "Très mauvais",
+    "Extrême"
+  ]
 }

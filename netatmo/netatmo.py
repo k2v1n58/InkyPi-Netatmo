@@ -3,7 +3,7 @@
 import logging
 import os
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import pytz
 
@@ -16,9 +16,10 @@ from utils.app_utils import get_fonts
 from utils.image_utils import take_screenshot_html
 
 from . import helpers as h
+from .budget import CallBudget, DataCache
+from .graph import build_graph
 from .i18n import LANGUAGES, load_translations
 from .icons import moon_icon_name
-from .budget import CallBudget, DataCache
 from .netatmo_api import NetatmoBudgetError, NetatmoClient, NetatmoError
 
 logger = logging.getLogger(__name__)
@@ -33,24 +34,13 @@ TEMP_HISTORY_INTERVAL = 6 * 3600  # in-between, history is supplemented by live 
 RAIN_HISTORY_INTERVAL = 3 * 3600
 STALE_BANNER_AGE = 45 * 60        # "offline" banner shown beyond this age
 STALE_MAX_AGE = 3 * 3600          # beyond this, no more cached data: raise error
+FORECAST_DAYS = 4                 # Upcoming forecast days shown beside indoor sensors
 
 TREND = h.TREND_SYMBOLS
 
 
-_MOON_ORDER = ["newmoon", "waxingcrescent", "firstquarter", "waxinggibbous",
-               "fullmoon", "waninggibbous", "lastquarter", "waningcrescent"]
-
-
-def _moon_name(age, moon_phases):
-    """Translated name matching the icon (same thresholds, Northern hemisphere)."""
-    try:
-        return moon_phases[_MOON_ORDER.index(moon_icon_name(age))]["name"]
-    except (ValueError, IndexError, KeyError, TypeError):
-        return None
-
-
 class Netatmo(BasePlugin):
-    """Displays Netatmo weather station readings, 4-day forecast, and moon phase."""
+    """Displays Netatmo weather station readings, -24h/+24h graph, 4-day forecast, and indoor sensors."""
 
     def __init__(self, config, **dependencies):
         super().__init__(config, **dependencies)
@@ -211,7 +201,9 @@ class Netatmo(BasePlugin):
         t = tr.get("labels", {})
 
         flag = lambda key, default=True: h.is_enabled(settings, key, default)  # noqa: E731
-        show_outdoor, show_wind, show_rain = flag("show_outdoor"), flag("show_wind"), flag("show_rain")
+        use_netatmo_outdoor = flag("show_outdoor")
+        use_netatmo_wind = flag("show_wind")
+        use_netatmo_rain = flag("show_rain")
         show_moon, show_forecast, show_graph = flag("show_moon"), flag("show_forecast"), flag("show_graph")
 
         # Coordinates: manual input takes precedence, otherwise use Netatmo station coordinates.
@@ -224,10 +216,10 @@ class Netatmo(BasePlugin):
         except pytz.UnknownTimeZoneError:
             tz = pytz.utc
         now = datetime.now(tz)
+        now_ts = int(time.time())
         time_fmt = "%H:%M" if device_config.get_config("time_format", default="24h") == "24h" else "%I:%M %p"
-        last_refresh_time = now.strftime(f"%Y-%m-%d {time_fmt}")
 
-        # ---- Netatmo
+        # ---- Netatmo station
         try:
             device, stale = self._fetch_station(device_config, h.setting_str(settings, "station_name"))
         except NetatmoError as e:
@@ -236,34 +228,55 @@ class Netatmo(BasePlugin):
         coords = manual_coords or h.station_coordinates(device)
         units = h.resolve_units(h.setting_str(settings, "units") or "auto", device)
         ulabels = h.UNIT_LABELS[units]
-
         main_dash = device.get("dashboard_data") or {}
 
-        pressure_data = None
-        if main_dash.get("Pressure") is not None:
-            pressure_data = {
-                "value": h.fmt_pressure(main_dash.get("Pressure"), units),
-                "trend": TREND.get(main_dash.get("pressure_trend"), ""),
-                "trend_dir": main_dash.get("pressure_trend") or "stable",
-            }
-
-        # ---- Open-Meteo forecast (single request for cards, graph, and rain)
+        # ---- Open-Meteo (forecast, sunrise/sunset, hourly series, and current fallbacks)
         forecast, current_icon = [], None
-        future_pts, future_precip = [], []
-        if coords and (show_forecast or show_graph or show_outdoor or show_rain):
+        future_pts, future_precip, hourly = [], [], []
+        om, om_cur = None, {}
+        if coords:
             om = h.fetch_open_meteo(coords[0], coords[1], units)
             if om:
+                om_cur = om.get("current") or {}
                 forecast, current_icon = h.parse_forecast(
-                    om, tr.get("days_abbr", []), tr.get("weather_codes", {}), t.get("today", "Today"))
+                    om, tr.get("days_abbr", []), tr.get("weather_codes", {}),
+                    t.get("today", "Today"), bar_days=FORECAST_DAYS)
                 future_pts, future_precip = h.upcoming_hourly(om)
+                hourly = h.hourly_series(om)
 
-        # ---- Outdoor
-        outdoor, outdoor_module = None, self._first_module(modules, "NAModule1")
-        wind_dash = (self._first_module(modules, "NAModule2") or {}).get("dashboard_data") or {}
-        if show_outdoor and outdoor_module:
+        outdoor_module = self._first_module(modules, "NAModule1")
+        wind_module = self._first_module(modules, "NAModule2")
+        rain_module = self._first_module(modules, "NAModule3")
+
+        # ---- Wind: Netatmo wind gauge if enabled & present, else Open-Meteo current wind
+        wind_kmh = None
+        wind = None
+        if use_netatmo_wind and wind_module:
+            wdash = wind_module.get("dashboard_data") or {}
+            wind_kmh = h.to_float(wdash.get("WindStrength"))
+            wind = {
+                "name": self._name(settings, "name_wind", wind_module, t.get("wind", "Wind")),
+                "speed": h.fmt_int(h.conv_wind(wind_kmh, units)),
+                "gust": h.fmt_int(h.conv_wind(wdash.get("GustStrength"), units)),
+                "dir": h.get_cardinal(wdash.get("WindAngle"), tr.get("cardinals", [])),
+            }
+        elif om_cur.get("wind_speed_10m") is not None:
+            wind_kmh = h.to_float(om_cur.get("wind_speed_10m"))
+            wind = {
+                "name": t.get("wind", "Wind"),
+                "speed": h.fmt_int(h.conv_wind(wind_kmh, units)),
+                "gust": h.fmt_int(h.conv_wind(om_cur.get("wind_gusts_10m"), units)),
+                "dir": h.get_cardinal(om_cur.get("wind_direction_10m"), tr.get("cardinals", [])),
+            }
+
+        # ---- Outdoor: Netatmo outdoor module if enabled & present, else Open-Meteo current
+        outdoor = None
+        if use_netatmo_outdoor and outdoor_module:
             dash = outdoor_module.get("dashboard_data") or {}
             temp, hum = dash.get("Temperature"), dash.get("Humidity")
             dew = h.calculate_dew_point(temp, hum)
+            # Use Netatmo wind if available, otherwise Open-Meteo wind speed for accurate wind chill
+            effective_wind = wind_kmh if wind_kmh is not None else h.to_float(om_cur.get("wind_speed_10m"))
             outdoor = {
                 "name": self._name(settings, "name_outdoor", outdoor_module, t.get("outdoor", "Outdoor")),
                 "temp": h.fmt_float(h.conv_temp(temp, units)),
@@ -274,28 +287,47 @@ class Netatmo(BasePlugin):
                 "humidity": h.fmt_int(hum),
                 "dew_point": h.fmt_float(h.conv_temp(dew, units)),
                 "icon": current_icon or (forecast[0]["icon"] if forecast else None),
-                "feels_like": h.fmt_float(h.conv_temp(h.feels_like(temp, hum, wind_dash.get("WindStrength")), units)),
+                "feels_like": h.fmt_float(h.conv_temp(h.feels_like(temp, hum, effective_wind), units)),
                 "condition": forecast[0]["weather"] if forecast else "",
             }
-
-        # ---- Wind
-        wind = None
-        wind_module = self._first_module(modules, "NAModule2")
-        if show_wind and wind_module:
-            dash = wind_module.get("dashboard_data") or {}
-            angle = dash.get("WindAngle")
-            wind = {
-                "name": self._name(settings, "name_wind", wind_module, t.get("wind", "Wind")),
-                "speed": h.fmt_int(h.conv_wind(dash.get("WindStrength"), units)),
-                "gust": h.fmt_int(h.conv_wind(dash.get("GustStrength"), units)),
-                "dir": h.get_cardinal(angle, tr.get("cardinals", [])),
-                "angle": h.to_float(angle),
+        elif om_cur.get("temperature_2m") is not None:
+            om_temp = h.to_float(om_cur.get("temperature_2m"))  # already in display units
+            om_hum = h.to_float(om_cur.get("relative_humidity_2m"))
+            temp_c = (om_temp - 32) * 5 / 9 if (units == "imperial" and om_temp is not None) else om_temp
+            dew_c = h.calculate_dew_point(temp_c, om_hum)
+            today_fc = forecast[0] if forecast else {}
+            outdoor = {
+                "name": t.get("outdoor", "Outdoor"),
+                "temp": h.fmt_float(om_temp),
+                "trend": "",
+                "trend_dir": "stable",
+                "min": h.fmt_float(today_fc.get("temp_min_raw")) if today_fc else "--",
+                "max": h.fmt_float(today_fc.get("temp_max_raw")) if today_fc else "--",
+                "humidity": h.fmt_int(om_hum),
+                "dew_point": h.fmt_float(h.conv_temp(dew_c, units)),
+                "icon": current_icon or today_fc.get("icon"),
+                "feels_like": h.fmt_float(om_cur.get("apparent_temperature", om_temp)),
+                "condition": today_fc.get("weather", ""),
             }
 
-        # ---- Rain
+        # ---- Pressure: Netatmo main station if enabled & present, else Open-Meteo surface pressure
+        pressure = None
+        if flag("show_main_indoor") and main_dash.get("Pressure") is not None:
+            pressure = {
+                "value": h.fmt_pressure(main_dash.get("Pressure"), units),
+                "trend": TREND.get(main_dash.get("pressure_trend"), ""),
+                "trend_dir": main_dash.get("pressure_trend") or "stable",
+            }
+        elif om_cur.get("surface_pressure") is not None:
+            pressure = {
+                "value": h.fmt_pressure(om_cur.get("surface_pressure"), units),
+                "trend": "",
+                "trend_dir": "stable",
+            }
+
+        # ---- Rain: Netatmo rain gauge if enabled & present, else Open-Meteo precipitation
         rain = None
-        rain_module = self._first_module(modules, "NAModule3")
-        if show_rain and rain_module:
+        if use_netatmo_rain and rain_module:
             dash = rain_module.get("dashboard_data") or {}
             rain_1h = dash.get("sum_rain_1")
             if rain_1h is None:
@@ -304,91 +336,235 @@ class Netatmo(BasePlugin):
                 "name": self._name(settings, "name_rain", rain_module, t.get("rain", "Rain")),
                 "rain_1h": h.fmt_rain(rain_1h, units),
                 "rain_24h": h.fmt_rain(dash.get("sum_rain_24"), units),
-                "forecast_6h": None,
             }
-            now_ts_rain = int(time.time())
-            if future_precip:
-                rain["forecast_6h"] = h.fmt_rain(sum(mm for ts, mm in future_precip if now_ts_rain - 1800 <= ts < now_ts_rain + 6 * 3600), units)
-
-        # ---- Indoor
-        indoor = []
-        if flag("show_main_indoor"):
-            indoor.append(self._indoor_card(
-                self._name(settings, "name_main_indoor", device, t.get("indoor", "Indoor")),
-                main_dash, units, with_noise=True))
-        extra = [m for m in modules if m.get("type") == "NAModule4"]
-        for i in range(3):
-            if flag(f"show_indoor_{i + 1}") and i < len(extra):
-                indoor.append(self._indoor_card(
-                    self._name(settings, f"name_indoor_{i + 1}", extra[i], f"{t.get('indoor', 'Indoor')} {i + 1}"),
-                    extra[i].get("dashboard_data") or {}, units))
-
-        # ---- Moon
-        moon = None
-        if show_moon:
-            phase = h.get_moon_phase(now, tr.get("moon_phases", []))
-            lat = coords[0] if coords else None
-            moon = {
-                "name": _moon_name(phase["age"], tr.get("moon_phases", [])) or phase["name"],
-                "illumination": phase["illumination"],
-                "icon": moon_icon_name(phase["age"], lat),
+        elif om:
+            past_24h_mm = sum(e["precip"] for e in hourly if e["precip"] and now_ts - 86400 <= e["ts"] <= now_ts)
+            cur_mm = h.to_float(om_cur.get("precipitation")) or 0.0
+            rain = {
+                "name": t.get("rain", "Rain"),
+                "rain_1h": h.fmt_rain(cur_mm, units),
+                "rain_24h": h.fmt_rain(past_24h_mm, units),
             }
 
-        # ---- Graph -24h / +24h
-        sparkline = None
+        # ---- Metric tiles (4x2 balanced grid: Sunrise, Sunset, Wind, Rain, Humidity, Pressure, UV, Air)
+        tiles = self._build_tiles(om, outdoor, wind, rain, pressure, coords, units, time_fmt, tr, t)
+
+        # ---- Graph (-24h Netatmo or Open-Meteo fallback / +24h Open-Meteo)
+        graph = None
         if show_graph:
-            now_ts = int(time.time())
             past = []
-            if outdoor_module:
+            if use_netatmo_outdoor and outdoor_module:
                 raw = self._temperature_history(device_config, device, outdoor_module)
                 past = h.merge_current_reading(
                     [(ts, h.conv_temp(v, units)) for ts, v in raw],
                     now_ts,
                     h.conv_temp((outdoor_module.get("dashboard_data") or {}).get("Temperature"), units),
                 )
-            # Measured rain from rain gauge (past) + forecast rain (future), in mm
-            measured_rain = []
-            if rain_module and show_rain:
-                measured_rain = self._rain_history(device_config, device, rain_module)
-            # Open-Meteo is already in the requested units: no conversion needed.
-            svg, markers, vmin, vmax = h.build_sparkline(
-                past, future_pts, now_ts, precip=measured_rain + list(future_precip))
-            if svg:
-                sparkline = {
-                    "svg": svg,
-                    "markers": markers,
-                    "min": h.fmt_float(vmin, 0),
-                    "max": h.fmt_float(vmax, 0),
-                    "has_rain": any(mm >= 0.2 for _, mm in future_precip),
-                }
+            elif hourly:
+                past = [(e["ts"], e["temp"]) for e in hourly if e["temp"] is not None and now_ts - 86400 <= e["ts"] <= now_ts]
+                om_now_t = h.to_float(om_cur.get("temperature_2m"))
+                if om_now_t is not None:
+                    past = h.merge_current_reading(past, now_ts, om_now_t)
 
-        has_today = bool(outdoor or wind or rain or sparkline)
+            rain_future = list(future_precip)
+            if use_netatmo_rain and rain_module:
+                rain_past = self._rain_history(device_config, device, rain_module)
+            else:
+                rain_past = [(e["ts"], e["precip"]) for e in hourly if e["precip"] and e["ts"] <= now_ts]
+
+            try:
+                icon_step = max(int(settings.get("graphIconStep") or 3), 2)
+            except (TypeError, ValueError):
+                icon_step = 3
+            show_icons = flag("displayGraphIcons")
+            graph = build_graph(
+                past, future_pts, now_ts, now.tzinfo,
+                hourly=hourly, rain_past=rain_past, rain_future=rain_future,
+                rain_fmt=lambda mm: h.fmt_rain(mm, units),
+                hour_fmt="%I %p" if "%I" in time_fmt else "%H:00",
+                days_abbr=tr.get("days_abbr"),
+                now_label=t.get("now", "Now"),
+                icon_step=icon_step,
+                show_icons=show_icons,
+            )
+
+        # ---- 3-day forecast (from tomorrow; today is shown in the hero) + local moon
+        days = []
+        if show_forecast and forecast:
+            daily_times = ((om or {}).get("daily") or {}).get("time") or []
+            offset = int((om or {}).get("utc_offset_seconds") or 0)
+            lat = coords[0] if coords else None
+            for i, d in enumerate(forecast[1:1 + FORECAST_DAYS], start=1):
+                moon_info = None
+                if show_moon and i < len(daily_times):
+                    try:
+                        noon = datetime.strptime(daily_times[i], "%Y-%m-%d").replace(hour=12, tzinfo=timezone.utc)
+                        phase = h.get_moon_phase(noon - timedelta(seconds=offset))
+                        moon_info = {"icon": moon_icon_name(phase["age"], lat), "illumination": phase["illumination"]}
+                    except ValueError:
+                        pass
+                days.append({**d, "moon": moon_info})
+
+        # Header moon fallback when forecast is disabled but moon is enabled
+        header_moon = None
+        if show_moon and not days:
+            phase = h.get_moon_phase(now)
+            lat = coords[0] if coords else None
+            header_moon = {"icon": moon_icon_name(phase["age"], lat), "illumination": phase["illumination"]}
+
+        # ---- Indoor sensors (Main station + up to 3 extra indoor modules)
+        indoor = []
+        if flag("show_main_indoor"):
+            indoor.append(self._indoor_sensor(
+                self._name(settings, "name_main_indoor", device, t.get("indoor", "Indoor")),
+                main_dash, units))
+        extra = [m for m in modules if m.get("type") == "NAModule4"]
+        for i in range(3):
+            if flag(f"show_indoor_{i + 1}") and i < len(extra):
+                indoor.append(self._indoor_sensor(
+                    self._name(settings, f"name_indoor_{i + 1}", extra[i], f"{t.get('indoor', 'Indoor')} {i + 1}"),
+                    extra[i].get("dashboard_data") or {}, units))
+
+        abbr = tr.get("days_abbr") or []
+        day_name = abbr[now.weekday()] if len(abbr) == 7 else now.strftime("%a")
+        date_text = (f"{day_name} {now.month}/{now.day}"
+                     if tr.get("language_name") == "English"
+                     else f"{day_name} {now.day:02d}/{now.month:02d}")
+
         template_params = {
             "t": t,
-            "lang": lang,
             "units": ulabels,
             "stale": stale,
+            "station_name": device.get("station_name") or t.get("station_fallback", "Netatmo"),
+            "date_text": date_text,
             "show_refresh_time": flag("displayRefreshTime"),
-            "last_refresh_time": last_refresh_time,
-            "moon": moon,
+            "refresh_clock": now.strftime(time_fmt),
+            "header_moon": header_moon,
             "outdoor": outdoor,
-            "pressure": pressure_data,
-            "wind": wind,
-            "rain": rain,
-            "sparkline": sparkline,
-            "has_today": has_today,
-            "forecast": forecast if show_forecast else [],
+            "tiles": tiles,
+            "graph": graph,
+            "days": days,
             "indoor": indoor,
             "icons_dir": self.get_plugin_dir("icons").replace("\\", "/"),
             "plugin_settings": settings,
         }
-        theme = h.setting_str(settings, "theme")
-        if theme == "poster":
-            return self.render_image(dimensions, "template_poster.html", "poster.css", template_params)
         return self.render_image(dimensions, "template.html", "template.css", template_params)
 
+    # --------------------------------------------------------------- Helpers
+
     @staticmethod
-    def _indoor_card(name, dash, units, with_noise=False):
+    def _build_tiles(om, outdoor, wind, rain, pressure, coords, units, time_fmt, tr, t):
+        """Builds up to 8 balanced metric tiles (4x2 grid):
+        Sunrise, Sunset, Wind, Rain, Humidity, Pressure, UV, Air Quality
+        (with Visibility filling in if fewer than 8 tiles are populated).
+        """
+        ulabels = h.UNIT_LABELS[units]
+        clock_fmt = "%I:%M" if "%I" in time_fmt else "%H:%M"
+        tiles = []
+
+        sunrise = h.daily_clock(om, "sunrise", clock_fmt)
+        if sunrise:
+            tiles.append({
+                "icon": "sunrise",
+                "label": t.get("sunrise", "Sunrise"),
+                "value": sunrise,
+                "tone": "warm",
+            })
+
+        sunset = h.daily_clock(om, "sunset", clock_fmt)
+        if sunset:
+            tiles.append({
+                "icon": "sunset",
+                "label": t.get("sunset", "Sunset"),
+                "value": sunset,
+                "tone": "warm",
+            })
+
+        if wind:
+            extra = " · ".join(x for x in (wind["dir"], f"{t.get('gust_short', 'gust')} {wind['gust']}") if x)
+            tiles.append({
+                "icon": "wind",
+                "label": t.get("wind", "Wind"),
+                "value": wind["speed"],
+                "unit": ulabels["wind"],
+                "extra": extra,
+                "tone": "cool",
+            })
+
+        if rain:
+            tiles.append({
+                "icon": "09d",
+                "label": f"{t.get('rain', 'Rain')} 24h",
+                "value": rain["rain_24h"],
+                "unit": ulabels["rain"],
+                "extra": f"1h {rain['rain_1h']}",
+                "tone": "rain",
+            })
+
+        if outdoor:
+            tiles.append({
+                "icon": "humidity",
+                "label": t.get("humidity", "Humidity"),
+                "value": outdoor["humidity"],
+                "unit": "%",
+                "extra": f"{t.get('dew_short', 'Dew')} {outdoor['dew_point']}°",
+                "tone": "cool",
+            })
+
+        if pressure:
+            tiles.append({
+                "icon": "pressure",
+                "label": t.get("pressure", "Pressure"),
+                "value": pressure["value"],
+                "unit": ulabels["pressure"],
+                "trend": pressure["trend"],
+                "trend_dir": pressure["trend_dir"],
+                "tone": "neutral",
+            })
+
+        air = h.fetch_air_quality(coords[0], coords[1]) if coords and om else {}
+        uv = h.current_hour_value(air, "uv_index")
+        if uv is not None:
+            tiles.append({
+                "icon": "uvi",
+                "label": t.get("uv", "UV"),
+                "value": h.fmt_float(uv, 1),
+                "tone": h.uv_status(uv),
+                "color_value": True,
+            })
+
+        aqi = h.current_hour_value(air, "european_aqi")
+        if aqi is not None:
+            scale = tr.get("aqi_scale") or ["Good", "Fair", "Moderate", "Poor", "Very poor", "Extreme"]
+            tiles.append({
+                "icon": "aqi",
+                "label": t.get("air", "Air"),
+                "value": h.fmt_int(aqi),
+                "extra": scale[min(int(aqi // 20), len(scale) - 1)],
+                "tone": h.aqi_status(aqi),
+                "color_value": True,
+            })
+
+        # Fill up to 8 tiles with visibility if an earlier tile was unavailable
+        if len(tiles) < 8:
+            km = h.visibility_km(om) if om else None
+            if km is not None:
+                if units == "imperial":
+                    vis, vunit, cap = km * 0.621371, "mi", 6.2
+                else:
+                    vis, vunit, cap = km, "km", 10
+                tiles.append({
+                    "icon": "visibility",
+                    "label": t.get("visibility", "Visibility"),
+                    "value": ("≥" if vis >= cap else "") + f"{min(vis, cap):.0f}",
+                    "unit": vunit,
+                    "tone": "neutral",
+                })
+
+        return tiles
+
+    @staticmethod
+    def _indoor_sensor(name, dash, units):
         co2 = dash.get("CO2")
         return {
             "name": name,
@@ -396,9 +572,6 @@ class Netatmo(BasePlugin):
             "humidity": h.fmt_int(dash.get("Humidity")),
             "co2": h.fmt_int(co2),
             "co2_status": h.co2_status(co2),
-            "noise": h.fmt_int(dash.get("Noise")) if with_noise and dash.get("Noise") is not None else None,
             "trend": TREND.get(dash.get("temp_trend"), ""),
             "trend_dir": dash.get("temp_trend") or "stable",
-            "min": h.fmt_float(h.conv_temp(dash.get("min_temp"), units)),
-            "max": h.fmt_float(h.conv_temp(dash.get("max_temp"), units)),
         }

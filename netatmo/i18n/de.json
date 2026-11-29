@@ -32,7 +32,15 @@
     "graph_future": "Prognose",
     "rain_forecast_6h": "Nächste 6h",
     "stale": "Offline - Cache-Daten",
-    "feels_like": "Gefühlt"
+    "feels_like": "Gefühlt",
+    "sun": "Sonne",
+    "sunrise": "Aufgang",
+    "sunset": "Untergang",
+    "gust_short": "Böen",
+    "dew_short": "Tau",
+    "uv": "UV",
+    "visibility": "Sicht",
+    "air": "Luft"
   },
   "days_abbr": [
     "Mo",
@@ -137,5 +145,13 @@
     "95": "Gewitter",
     "96": "Gewitter mit Hagel",
     "99": "Schweres Gewitter"
-  }
+  },
+  "aqi_scale": [
+    "Gut",
+    "Mäßig",
+    "Mittel",
+    "Schlecht",
+    "Sehr schlecht",
+    "Extrem"
+  ]
 }

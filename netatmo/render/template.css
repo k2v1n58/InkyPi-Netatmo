@@ -1,311 +1,381 @@
 @charset "utf-8";
 /* =========================================================================
-   Netatmo for InkyPi: E-Ink theme (high contrast, clear hierarchy).
-   All units are in rem; 1rem = 10px on an 800x480 screen, scaling
-   with resolution in both landscape and portrait orientations.
+   Netatmo for InkyPi: Weather-style Fresh E-Ink layout (Spectra 6 ready).
+   Pure white background with zero grey fills (prevents e-ink dithering),
+   crisp dark rounded card borders, bold typography, and semantic colors.
+   1rem = 10px on 800x480; scales cleanly in landscape and portrait.
    ========================================================================= */
 
 :root {
     --u: min(100vw / 800, 100vh / 480);
     --ink: #000;
     --ink-2: #222;
-    --ink-3: #555;
-    --line: #707070;
-    --soft: #f1f1f1;
-    /* Saturated colors: crisp on color E-Ink, distinct grays on monochrome. */
+    --rule: #222;
+    --div: #555;
     --warm: #d9480f;
-    --cool: #1c5fd4;
+    --hot: #c1121f;
+    --cold: #1c5fd4;
+    --rain: #1c5fd4;
     --good: #1f7a3d;
+    --fair: #b45309;
     --bad: #c1121f;
 }
-
 @media (orientation: portrait) {
     :root { --u: min(100vw / 480, 100vh / 800); }
 }
 
-html {
-    font-size: calc(var(--u) * 10);
-    height: 100%;
-}
-
+html { font-size: calc(var(--u) * 10); }
 body {
-    height: 100%;
-    margin: 0 !important;
-    padding: 0 !important;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
-    font-family: "Jost", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: var(--ink);
     background: #fff;
+    color: var(--ink);
+    font-family: "Jost", "Segoe UI", Helvetica, Arial, sans-serif;
 }
-
 .container { align-items: stretch; }
+b { font-weight: 800; }
 
-.dashboard {
-    width: 100%;
-    height: 100%;
-    padding: 0.7rem 0.9rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-}
+.fr { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 0.7rem; min-height: 0; }
 
-.dim { color: var(--ink-3); font-weight: 600; }
-
-/* ---------- Information Bar ---------- */
-.meta-bar {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 1.4rem;
-    min-height: 1.5rem;
-    font-size: 1.25rem;
-    font-weight: 800;
-    color: var(--ink-2);
-    flex: none;
-}
-.meta-moon { display: flex; align-items: center; gap: 0.4rem; }
-.meta-stale {
-    margin-right: auto;
-    padding: 0.05rem 0.6rem;
-    background: var(--bad);
-    color: #fff;
-    border-radius: 0.3rem;
-}
-.ico-moon { width: 1.8rem; height: 1.8rem; vertical-align: middle; }
-.stat-moon dd { display: flex; align-items: center; gap: 0.4rem; }
-
-/* ---------- Cards ---------- */
+/* Crisp white rounded card (no grey fill for e-ink clarity) */
 .card {
     background: #fff;
-    border: 0.18rem solid var(--line);
-    border-radius: 0.8rem;
-    padding: 0.5rem 0.8rem;
-    min-width: 0;
+    border: 0.15rem solid var(--rule);
+    border-radius: 1.0rem;
 }
 
-.card-title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.15rem;
-    font-weight: 900;
-    letter-spacing: 0.05rem;
-    text-transform: uppercase;
-    color: var(--ink-2);
-    white-space: nowrap;
-}
-
-.badge {
-    padding: 0 0.5rem;
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--ink);
-    background: var(--soft);
-    border: 0.14rem solid var(--line);
-    border-radius: 0.3rem;
-}
-
-.big { font-weight: 900; line-height: 1; }
-.unit { font-weight: 700; color: var(--ink-2); }
-
-/* ---------- "Today" Section ---------- */
-.today {
-    flex: 1.5;
-    min-height: 0;
-    display: flex;
-    gap: 0.7rem;
-}
-.today > .card { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
-
-.card-hero { flex: 1.25 !important; border-color: var(--warm); border-width: 0.28rem; }
-.card-hero .card-title { color: var(--warm); }
-
-.hero-main {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    flex: 1;
-    min-height: 0;
-}
-.hero-icon { height: 5.4rem; width: 5.4rem; flex: none; }
-.hero-temp { display: flex; align-items: baseline; white-space: nowrap; }
-.hero-val { font-size: 5.6rem; font-weight: 900; line-height: 1; letter-spacing: -0.1rem; color: var(--warm); }
-.hero-unit { font-size: 2.2rem; font-weight: 700; color: var(--ink-2); margin-left: 0.2rem; }
-.hero-trend { font-size: 2.4rem; font-weight: 900; margin-left: 0.4rem; }
-.trend-up { color: var(--bad); }
-.trend-down { color: var(--cool); }
-.trend-stable { color: var(--ink-3); }
-
-.stats {
+/* ---------- Header ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; flex: none; }
+.heading { display: flex; align-items: baseline; gap: 1rem; min-width: 0; }
+.heading h1 {
     margin: 0;
-    padding: 0.3rem 0.6rem;
-    background: var(--soft);
-    border: 0.14rem solid #888;
-    border-radius: 0.5rem;
-}
-.stats > div {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.6rem;
-    font-size: 1.25rem;
-    line-height: 1.45;
-}
-.stats dt { color: var(--ink-2); font-weight: 700; }
-.stats dd { margin: 0; font-weight: 900; text-align: right; }
-
-/* Wind & Rain */
-.card-wr { justify-content: space-around !important; border-color: var(--cool); }
-.card-wr .card-title { color: var(--cool); }
-.card-wr .badge { border-color: var(--cool); }
-.wr-block { display: flex; flex-direction: column; gap: 0.3rem; }
-.wr-line { display: flex; align-items: center; gap: 0.5rem; }
-.wr-line .big { font-size: 3rem; }
-.wr-line .unit { font-size: 1.25rem; }
-.ico-sm { width: 2.4rem; height: 2.4rem; }
-.sub { font-size: 1.2rem; font-weight: 700; color: var(--ink-2); }
-.sub strong { color: var(--ink); font-weight: 900; }
-.divider { height: 0.14rem; background: #888; }
-
-/* Graph */
-.graph-body { flex: 1; min-height: 3rem; display: flex; margin: 0.4rem 0 0.2rem; }
-.sparkline-svg { width: 100%; height: 100%; display: block; }
-.graph-foot {
-    display: flex;
-    justify-content: space-between;
-    font-size: 1.15rem;
+    font-size: 2.35rem;
     font-weight: 800;
-    color: var(--ink-2);
-}
-.graph-foot .graph-now { color: var(--ink); font-weight: 900; }
-.card-graph { border-color: var(--warm); }
-.card-graph .card-title { color: var(--warm); }
-.card-graph .badge { border-color: var(--warm); }
-.graph-legend {
-    display: flex;
-    justify-content: center;
-    gap: 1.2rem;
-    margin-top: 0.2rem;
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--ink-2);
-}
-.lg { display: inline-block; width: 1.8rem; height: 0; margin-right: 0.4rem; vertical-align: middle; }
-.lg-solid { border-top: 0.3rem solid var(--warm); }
-.lg-dash { border-top: 0.26rem dashed var(--cool); }
-
-/* ---------- Forecast ---------- */
-.forecast { flex: 0.95; min-height: 0; display: flex; gap: 0.6rem; }
-.day {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    text-align: center;
-    padding: 0.3rem 0.4rem;
-}
-.day-today { background: #fff3e8; border-color: var(--warm); }
-.day-label { font-size: 1.25rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05rem; white-space: nowrap; }
-.day-icon { height: 3.4rem; width: 3.4rem; }
-.day-temps { display: flex; gap: 0.4rem; align-items: baseline; font-size: 1.6rem; line-height: 1; }
-.day-temps b { font-weight: 900; color: var(--bad); }
-.day-temps span:last-child { color: var(--cool); font-weight: 700; }
-.day-rain { font-size: 1.15rem; font-weight: 800; color: var(--cool); line-height: 1; }
-
-/* ---------- Indoor ---------- */
-.indoor { flex: 1.1; min-height: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.section-title {
-    font-size: 1.15rem;
-    font-weight: 900;
-    letter-spacing: 0.08rem;
-    text-transform: uppercase;
-    border-bottom: 0.22rem solid var(--good);
-    color: var(--good);
-    padding-bottom: 0.1rem;
-}
-.indoor-row { flex: 1; min-height: 0; display: grid; gap: 0.6rem; }
-.cols-1 { grid-template-columns: 1fr; }
-.cols-2 { grid-template-columns: repeat(2, 1fr); }
-.cols-3 { grid-template-columns: repeat(3, 1fr); }
-.cols-4 { grid-template-columns: repeat(4, 1fr); }
-
-.room { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 0.3rem 0.5rem; }
-.room-name {
-    width: 100%;
-    text-align: center;
-    font-size: 1.15rem;
-    font-weight: 800;
-    letter-spacing: 0.05rem;
-    text-transform: uppercase;
+    line-height: 1.05;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding-bottom: 0.15rem;
-    border-bottom: 0.14rem solid #888;
 }
-.room-temp { display: flex; align-items: baseline; gap: 0.2rem; }
-.room-temp .big { font-size: 3.2rem; }
-.room-temp .unit { font-size: 1.4rem; }
-.room-sub {
+.date { font-size: 1.55rem; font-weight: 700; white-space: nowrap; }
+.top-right { display: flex; gap: 0.6rem; align-items: center; flex: none; }
+.header-moon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1.25rem;
+    font-weight: 800;
+    padding: 0.1rem 0.7rem;
+    border: 0.15rem solid var(--rule);
+    border-radius: 2rem;
+}
+.refresh {
+    font-size: 1.25rem;
+    font-weight: 800;
+    padding: 0.1rem 0.85rem;
+    border: 0.15rem solid var(--rule);
+    border-radius: 2rem;
+}
+.stale {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #fff;
+    background: var(--bad);
+    padding: 0.1rem 0.8rem;
+    border-radius: 2rem;
+}
+
+/* ---------- Current Weather + 4x2 Metric Tile Cards ---------- */
+.now-row { display: flex; gap: 0.9rem; flex: none; min-height: 0; align-items: stretch; }
+.hero { flex: 0 0 auto; display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.hero-icon { width: 9.6rem; height: 9.6rem; margin: -0.4rem -0.2rem -0.4rem -0.3rem; object-fit: contain; flex: none; }
+.hero-main { min-width: 0; }
+.hero-temp { display: flex; align-items: flex-start; line-height: 0.9; white-space: nowrap; }
+.hero-temp .val { font-size: 6.4rem; font-weight: 800; letter-spacing: -0.25rem; }
+.hero-temp .deg { font-size: 2.3rem; font-weight: 700; margin: 0.45rem 0 0 0.25rem; }
+.hero-temp .trend { font-size: 2.8rem; font-weight: 900; margin: 0.25rem 0 0 0.25rem; -webkit-text-stroke: 0.08rem currentColor; }
+.t-up { color: var(--hot); }
+.t-down { color: var(--cold); }
+.t-stable { color: var(--ink-2); }
+.hero-text { font-size: 1.65rem; font-weight: 800; color: var(--warm); margin-top: 0.25rem; white-space: nowrap; }
+.hero-sub { font-size: 1.4rem; font-weight: 700; margin-top: 0.15rem; white-space: nowrap; }
+.hero-sub .sep { margin: 0 0.3rem; }
+.hero-sub .hi { color: var(--hot); }
+.hero-sub .lo { color: var(--cold); }
+
+.metrics {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.metrics.c5 { grid-template-columns: repeat(5, 1fr); }
+.metrics.c3 { grid-template-columns: repeat(3, 1fr); }
+.metrics.c2, .metrics.c1 { grid-template-columns: repeat(2, 1fr); }
+
+.tile {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.2rem 0.5rem;
-    font-size: 1.2rem;
-    font-weight: 700;
+    gap: 0.45rem;
+    padding: 0.45rem 0.55rem;
+    min-width: 0;
+    border-radius: 0.95rem;
+}
+.tile-icon { width: 2.6rem; height: 2.6rem; object-fit: contain; flex: none; }
+.tile-body { min-width: 0; line-height: 1.1; }
+.tile-label {
+    font-size: 1.08rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tile-value { font-size: 1.75rem; font-weight: 900; white-space: nowrap; }
+.tile-value small { font-size: 1.12rem; font-weight: 800; margin-left: 0.15rem; color: var(--ink); }
+.tile-trend { font-style: normal; font-size: 1.6rem; font-weight: 900; margin-left: 0.2rem; -webkit-text-stroke: 0.05rem currentColor; }
+.tile-extra {
+    font-size: 1.15rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Semantic tones for tiles (CO2, AQI, UV, Rain, Sun, Pressure) */
+.tone-warm     { color: var(--warm); }
+.tone-cool     { color: var(--cold); }
+.tone-rain     { color: var(--rain); }
+.tone-good     { color: var(--good); }
+.tone-fair     { color: var(--fair); }
+.tone-moderate { color: var(--warm); }
+.tone-poor,
+.tone-bad      { color: var(--bad); }
+.tone-neutral  { color: var(--ink-2); }
+
+/* ---------- Compact Graph Card (weather-refresh inspired, -24h / +24h) ---------- */
+.graph {
+    flex: 1 1 0;
+    min-height: 12.2rem;
+    max-height: 14.2rem;
+    display: flex;
+    flex-direction: column;
+    padding: 0.35rem 0.7rem 0.25rem;
+    border-radius: 1.1rem;
+}
+.fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.15rem solid var(--ink); }
+.fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.mk { position: absolute; transform: translate(-50%, -50%); line-height: 1; }
+.mk i { display: none; }
+.mk b {
+    position: absolute;
+    left: 50%;
+    font-size: 1.25rem;
+    font-weight: 900;
+    white-space: nowrap;
+    color: var(--warm);
+    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
+}
+.mk.fut b { color: var(--cold); }
+.mk-now i, .mk-max i, .mk-min i {
+    display: block;
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 0.2rem solid #fff;
+    box-shadow: 0 0 0 0.14rem var(--ink);
+}
+.mk-now b { font-size: 1.45rem; font-weight: 900; color: var(--ink); }
+.mk-max b, .mk.fut.mk-max b { font-size: 1.35rem; font-weight: 900; color: var(--hot); }
+.mk-min b, .mk.fut.mk-min b { font-size: 1.35rem; font-weight: 900; color: var(--cold); }
+.mk-max i { background: var(--hot); box-shadow: 0 0 0 0.14rem var(--hot); }
+.mk-min i { background: var(--cold); box-shadow: 0 0 0 0.14rem var(--cold); }
+.pos-up b      { transform: translate(-50%, -158%); }
+.pos-down b    { transform: translate(-50%, 65%); }
+.pos-upleft b  { transform: translate(-110%, -125%); }
+.pos-upright b { transform: translate(10%, -125%); }
+.mk-now.pos-upleft b  { transform: translate(-122%, -135%); }
+.mk-now.pos-upright b { transform: translate(22%, -135%); }
+
+.rl {
+    position: absolute;
+    transform: translate(-50%, -0.2rem);
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: var(--rain);
+    line-height: 1.05;
+    white-space: nowrap;
+    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
+}
+
+/* Sunshine / day-night horizontal bar at top of graph */
+.dnl {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 0.55rem;
+    border-radius: 1rem;
+    overflow: hidden;
+}
+.dnl i { position: absolute; top: 0; bottom: 0; }
+.dnl-day { background: #f2b632; }
+.dnl-night { background: #2b3a67; }
+
+/* Hours right below baseline (every 3h in landscape), weather icons below hours */
+.fg-hours { position: relative; height: 1.35rem; flex: none; margin-top: 0.15rem; }
+.fg-hours span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 1.05rem;
+    font-weight: 800;
+    white-space: nowrap;
+    line-height: 1.35rem;
+}
+.fg-hours span.day { font-weight: 900; text-transform: uppercase; font-size: 1.1rem; }
+.fg-hours span.now { color: #fff; background: var(--ink); padding: 0 0.48rem; border-radius: 1rem; font-size: 1.08rem; }
+
+.fg-icons { position: relative; height: 2.15rem; flex: none; margin-top: 0.1rem; }
+.fg-icons img { position: absolute; top: 0; width: 2.15rem; height: 2.15rem; transform: translateX(-50%); object-fit: contain; }
+
+/* ---------- Bottom Row: 4-day Forecast Cards (Left) + Netatmo Sensors (Right) ---------- */
+.bottom { display: flex; gap: 0.65rem; flex: 1 1 0; min-height: 13.8rem; align-items: stretch; }
+
+.forecast { flex: 1 1 56%; display: flex; gap: 0.45rem; min-width: 0; }
+.forecast .day {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.3rem 0.4rem;
+}
+.day-label { font-size: 1.4rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04rem; line-height: 1.05; }
+.day-icon { width: 3.6rem; height: 3.6rem; object-fit: contain; flex: none; }
+.day-temps { display: flex; gap: 0.5rem; align-items: baseline; font-size: 1.8rem; font-weight: 900; line-height: 1; }
+.day-temps .hi { color: var(--hot); }
+.day-temps .lo { color: var(--cold); }
+
+/* Temperature range bar (crisp white bordered track, no grey fill) */
+.day-bar {
+    position: relative;
+    width: 86%;
+    height: 0.6rem;
+    border-radius: 1rem;
+    border: 0.12rem solid var(--div);
+    background: #fff;
+    overflow: hidden;
+    margin: 0.12rem 0;
+}
+.day-bar i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 1rem;
+    background: linear-gradient(90deg, var(--cold), var(--warm), var(--hot));
+}
+
+.day-sep { width: 86%; height: 0.1rem; background: var(--div); }
+
+.day-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 90%;
+    font-size: 1.08rem;
+    font-weight: 800;
     line-height: 1.1;
 }
-.hum { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--cool); }
-.co2-good { color: var(--good); }
-.ico-xs { width: 1.6rem; height: 1.6rem; }
+.day-foot span { display: inline-flex; align-items: center; gap: 0.14rem; white-space: nowrap; }
+.mini { width: 1.35rem; height: 1.35rem; object-fit: contain; }
+.mini-moon { width: 1.55rem; height: 1.55rem; object-fit: contain; }
+.day-rain { color: var(--rain); }
 
-/* CO2: legible without color (underlined = fair, inverted = poor) */
-.co2-fair { color: var(--warm); text-decoration: underline; text-underline-offset: 0.2rem; }
-.co2-poor { background: var(--bad); color: #fff; padding: 0 0.4rem; border-radius: 0.3rem; font-weight: 900; }
-
-.empty { margin: auto; font-size: 2rem; font-weight: 800; color: var(--ink-3); }
-
-img { image-rendering: auto; }
-.ico, .hero-icon, .day-icon, .ico-sm, .ico-xs, .ico-moon { object-fit: contain; }
-
-/* ---------- Portrait ---------- */
-@media (orientation: portrait) {
-    .today {
-        flex: 2.4;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        grid-template-rows: 1fr 1fr;
-        gap: 0.7rem;
-    }
-    .card-hero { grid-column: 1 / -1; }
-    .card-hero .hero-val { font-size: 7rem; }
-    .card-hero .hero-icon { height: 7rem; width: 7rem; }
-    /* Single block (wind or rain, or standalone graph): full width */
-    .today > .card:last-child:nth-child(even) { grid-column: 1 / -1; }
-    .forecast { flex: 0.8; }
-    .indoor { flex: 1.4; }
-    .cols-3, .cols-4 { grid-template-columns: repeat(2, 1fr); }
-    .indoor-row { grid-auto-rows: 1fr; }
-    .room:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Right Panel: Available Netatmo Indoor Sensors (Name, Temp, CO2, Humidity) */
+.rooms {
+    flex: 1 1 44%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    min-width: 0;
+    padding: 0.35rem 0.7rem;
 }
+.room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.0rem 7.6rem 4.2rem;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1.42rem;
+    font-weight: 800;
+    line-height: 1.3;
+    padding: 0.22rem 0;
+    white-space: nowrap;
+}
+.room + .room { border-top: 0.12rem solid var(--div); }
+.r-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.r-temp { font-weight: 900; font-size: 1.6rem; text-align: right; display: inline-flex; justify-content: flex-end; align-items: center; }
+.r-temp i {
+    display: inline-block;
+    width: 1.5rem;
+    text-align: center;
+    font-style: normal;
+    font-size: 1.85rem;
+    font-weight: 900;
+    line-height: 1;
+    margin-left: 0.12rem;
+    -webkit-text-stroke: 0.06rem currentColor;
+}
+.r-co2, .r-hum { text-align: right; }
+.r-hum { color: var(--cold); }
+.room small { font-size: 1.05rem; font-weight: 800; margin-left: 0.1rem; }
 
-/* Graph markers (positioned via HTML to prevent distortion) */
-.graph-body { position: relative; }
-.gmark { position: absolute; transform: translate(-50%, -50%); line-height: 1; white-space: nowrap; }
-.gmark i { display: block; width: 1rem; height: 1rem; border-radius: 50%; background: #fff; border: 0.25rem solid var(--warm); }
-.gmark b { position: absolute; left: 50%; font-size: 1.25rem; font-weight: 900; color: var(--ink); }
-.gmark-now i { width: 1.4rem; height: 1.4rem; background: var(--warm); border-color: #fff; box-shadow: 0 0 0 0.18rem var(--warm); }
-.gmark-now b { transform: translate(-115%, -135%); color: var(--warm); font-size: 1.45rem; }
-.gmark-max i, .gmark-min i { width: 0.8rem; height: 0.8rem; border-width: 0.22rem; border-color: var(--ink-2); }
-.gmark-max b { transform: translate(-50%, -190%); }
-.gmark-min b { transform: translate(-50%, -190%); color: var(--cool); }
-.rain-note { color: var(--cool); }
+/* Semantic CO2 coloring */
+.r-co2 i {
+    display: inline-block;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+    margin-right: 0.3rem;
+    vertical-align: middle;
+    background: var(--div);
+}
+.co2-good { color: var(--good); }
+.co2-good i { background: var(--good); }
+.co2-fair { color: var(--warm); }
+.co2-fair i { background: var(--warm); }
+.co2-poor {
+    display: inline-block;
+    justify-self: end;
+    background: var(--bad);
+    color: #fff;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.4rem;
+    font-weight: 900;
+}
+.co2-poor i { display: none; }
+.co2-poor small { color: #fff; }
 
-/* "Now" marker label: opposite side of incoming curve */
-.gmark-now.gpos-upleft b { transform: translate(-118%, -150%); }
-.gmark-now.gpos-downleft b { transform: translate(-118%, 50%); }
-.gmark-now.gpos-up b { transform: translate(-50%, -190%); }
-.gmark-now.gpos-upright b { transform: translate(10%, -110%); }
+.rooms.n4 .room { font-size: 1.4rem; line-height: 1.25; }
+.rooms.n4 .r-temp { font-size: 1.55rem; }
+
+/* ---------- Portrait (480x800) ---------- */
+@media (orientation: portrait) {
+    .now-row { flex-direction: column; gap: 0.7rem; }
+    .hero { justify-content: center; }
+    .metrics { grid-template-columns: repeat(4, 1fr); }
+    .tile { flex-direction: column; text-align: center; gap: 0.12rem; padding: 0.4rem 0.25rem; }
+    .graph { min-height: 15.5rem; max-height: 18rem; }
+    .fg-icons img.minor, .fg-hours span.minor, .fg-hours span.near { display: none; }
+    .bottom { flex-direction: column; gap: 0.7rem; flex: 1 1 auto; }
+    .forecast { flex: none; min-height: 15rem; }
+    .rooms { flex: 1 1 auto; padding: 0.45rem 0.85rem; }
+    .day-icon { width: 4.2rem; height: 4.2rem; }
+    .room { padding: 0.35rem 0; font-size: 1.5rem; }
+}

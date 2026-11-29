@@ -32,7 +32,15 @@
     "graph_future": "Previsione",
     "rain_forecast_6h": "Prossime 6h",
     "stale": "Offline - dati in cache",
-    "feels_like": "Percepita"
+    "feels_like": "Percepita",
+    "sun": "Sole",
+    "sunrise": "Alba",
+    "sunset": "Tramonto",
+    "gust_short": "raff.",
+    "dew_short": "Rugiada",
+    "uv": "UV",
+    "visibility": "Visibilità",
+    "air": "Aria"
   },
   "days_abbr": [
     "Lun",
@@ -137,5 +145,13 @@
     "95": "Temporale",
     "96": "Temporale con grandine",
     "99": "Forte temporale"
-  }
+  },
+  "aqi_scale": [
+    "Buona",
+    "Discreta",
+    "Moderata",
+    "Scarsa",
+    "Molto scarsa",
+    "Estrema"
+  ]
 }

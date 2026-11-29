@@ -1,0 +1,321 @@
+"""-24h / +24h temperature and rain graph for Netatmo + Open-Meteo.
+
+Left half (-24h -> Now): outdoor temperatures measured by the Netatmo outdoor
+module and measured rain from the Netatmo rain gauge.
+Right half (Now -> +24h): hourly temperature and precipitation forecast from
+Open-Meteo.
+The thin day/night sunshine bar along the top and the hourly weather icons
+come from Open-Meteo hourly data (past hours included).
+
+The SVG only holds vector paths and is stretched inside its container
+(preserveAspectRatio=none); temperature labels, rain totals, icons, and clock
+ticks are returned as percentages and positioned in HTML so text is never
+distorted.
+"""
+
+from datetime import datetime
+
+from .icons import weather_icon_name
+
+COLOR_PAST = "#d9480f"      # Measured (Netatmo)
+COLOR_PAST_FILL = "#fccc05" # Warm yellow fill under past curve (like InkyPi weather)
+COLOR_FUTURE = "#1c5fd4"    # Forecast (Open-Meteo)
+COLOR_RAIN = "#1c5fd4"
+
+W, H = 760, 122
+PAD_X = 22                  # Horizontal margin so edge dots & labels never clip
+TEMP_TOP, TEMP_BOTTOM = 34, 88
+RAIN_MAX = 30               # Tallest rain bar
+SPAN = 24 * 3600            # Seconds on each side of "Now"
+
+
+def _smooth_path(points):
+    """Smooth curve (Catmull-Rom -> Bezier) without vertical overshoot."""
+    if len(points) < 2:
+        return ""
+    d = [f"M {points[0][0]:.1f},{points[0][1]:.1f}"]
+    n = len(points)
+    for i in range(n - 1):
+        p0 = points[i - 1] if i > 0 else points[i]
+        p1, p2 = points[i], points[i + 1]
+        p3 = points[i + 2] if i + 2 < n else p2
+        lo, hi = min(p1[1], p2[1]), max(p1[1], p2[1])
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, min(max(p1[1] + (p2[1] - p0[1]) / 6, lo), hi))
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, min(max(p2[1] - (p3[1] - p1[1]) / 6, lo), hi))
+        d.append(f"C {c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}")
+    return " ".join(d)
+
+
+def _interp(points, ts):
+    """Linear interpolation in a sorted (ts, value) list; None outside it."""
+    if not points or ts < points[0][0] or ts > points[-1][0]:
+        return None
+    for (t0, v0), (t1, v1) in zip(points, points[1:]):
+        if t0 <= ts <= t1:
+            return v0 if t1 == t0 else v0 + (v1 - v0) * (ts - t0) / (t1 - t0)
+    return points[-1][1]
+
+
+def _label_position(y_prev, y, y_next):
+    """Side of a point where its label will not cover the curve (y downwards)."""
+    if y_prev is None or y_next is None:
+        return "up"
+    if (y <= y_prev and y <= y_next) or (y >= y_prev and y >= y_next):  # peak or valley
+        return "up"
+    slope = y_next - y_prev
+    if abs(slope) < 1.5:
+        return "up"
+    return "upleft" if slope < 0 else "upright"  # rising: curve is lower on the left
+
+
+def _fmt_temp(v):
+    return f"{round(v)}°"
+
+
+def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_future=None,
+                rain_fmt=None, hour_fmt="%H:00", days_abbr=None, now_label="Now",
+                span_hours=24, icon_step=3, show_icons=True):
+    """Builds graph data for template.html, or returns None if nothing to plot.
+
+    past / future: sorted [(ts, temp)] in display units; `past` ends with the live
+    reading at `now_ts`.
+    hourly: helpers.hourly_series() entries for day/night bar & weather icons.
+    rain_past / rain_future: [(ts, mm)] rain measurements and forecasts.
+    rain_fmt: callable mm -> formatted string in display units.
+    icon_step: place weather icons every N hours (1, 2, 3, 4, 6, 12).
+    """
+    span = span_hours * 3600
+    start, end = now_ts - span, now_ts + span
+    inner_w = W - 2 * PAD_X
+    icon_step = max(int(icon_step or 3), 1)
+
+    past = sorted((ts, v) for ts, v in past if v is not None and start <= ts <= now_ts)
+    # Skip forecast points too close (< 30 min) to `now_ts` when bridging from live
+    # Netatmo reading, preventing a sharp vertical step right at "Now".
+    future_raw = sorted((ts, v) for ts, v in future if v is not None and now_ts < ts <= end)
+    if past and past[-1][0] == now_ts:
+        bridged = [p for p in future_raw if p[0] >= now_ts + 1800]
+        future = [past[-1]] + (bridged or future_raw)
+    else:
+        future = future_raw
+
+    allpts = past + [p for p in future if not past or p[0] > past[-1][0]]
+    if len(allpts) < 2:
+        return None
+
+    temps = [v for _, v in allpts]
+    tmin, tmax = min(temps), max(temps)
+    trange = max(tmax - tmin, 2.0)
+
+    def x_of(ts):
+        return PAD_X + (ts - start) / (end - start) * inner_w
+
+    def y_of(v):
+        return TEMP_TOP + (1 - (v - tmin) / trange) * (TEMP_BOTTOM - TEMP_TOP)
+
+    def pct(val, total):
+        return round(val / total * 100, 2)
+
+    # Gradients inspired by InkyPi's built-in weather plugin (warm yellow under measured,
+    # soft blue under forecast, blue fade on rain bars)
+    parts = [
+        f'<defs>'
+        f'<linearGradient id="tg-past" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{COLOR_PAST_FILL}" stop-opacity="0.72"/>'
+        f'<stop offset="1" stop-color="{COLOR_PAST_FILL}" stop-opacity="0.02"/>'
+        f'</linearGradient>'
+        f'<linearGradient id="tg-future" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{COLOR_FUTURE}" stop-opacity="0.32"/>'
+        f'<stop offset="1" stop-color="{COLOR_FUTURE}" stop-opacity="0.02"/>'
+        f'</linearGradient>'
+        f'<linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{COLOR_RAIN}" stop-opacity="0.92"/>'
+        f'<stop offset="1" stop-color="{COLOR_RAIN}" stop-opacity="0.25"/>'
+        f'</linearGradient>'
+        f'</defs>'
+    ]
+
+    # ---- Temperature area fills (drawn behind rain bars & curves)
+    past_pts = [(x_of(t), y_of(v)) for t, v in past]
+    future_pts = [(x_of(t), y_of(v)) for t, v in future]
+    past_path = _smooth_path(past_pts) if len(past_pts) >= 2 else ""
+    future_path = _smooth_path(future_pts) if len(future_pts) >= 2 else ""
+
+    if past_path:
+        parts.append(
+            f'<path d="{past_path} L {past_pts[-1][0]:.1f},{H} L {past_pts[0][0]:.1f},{H} Z" '
+            f'fill="url(#tg-past)" stroke="none"/>'
+        )
+    if future_path:
+        parts.append(
+            f'<path d="{future_path} L {future_pts[-1][0]:.1f},{H} L {future_pts[0][0]:.1f},{H} Z" '
+            f'fill="url(#tg-future)" stroke="none"/>'
+        )
+
+    # ---- Rain bars (measured on the left, forecast on the right)
+    rain = ([(ts, mm, "past") for ts, mm in (rain_past or []) if start <= ts <= now_ts and mm]
+            + [(ts, mm, "future") for ts, mm in (rain_future or []) if now_ts < ts <= end and mm])
+    rain.sort()
+    rain_labels = []
+    wet = [(ts, mm, side) for ts, mm, side in rain if mm >= 0.1]
+    if wet:
+        scale = max(1.0, max(mm for _, mm, _ in wet))
+        bar_w = max(inner_w / (2 * span_hours) - 2, 4.0)
+        for ts, mm, _side in wet:
+            bh = max(mm / scale * RAIN_MAX, 3.0)
+            rx = x_of(ts) - bar_w / 2
+            ry = H - bh
+            parts.append(
+                f'<rect x="{rx:.1f}" y="{ry:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" '
+                f'rx="2" fill="url(#rg)"/>'
+                f'<line x1="{rx:.1f}" y1="{ry:.1f}" x2="{rx + bar_w:.1f}" y2="{ry:.1f}" '
+                f'stroke="{COLOR_RAIN}" stroke-width="2" vector-effect="non-scaling-stroke"/>'
+            )
+        # One total label per rainy spell, centered over its peak hour
+        runs, cur = [], []
+        for item in wet:
+            if cur and (item[0] - cur[-1][0] > 3900 or item[2] != cur[-1][2]):
+                runs.append(cur)
+                cur = []
+            cur.append(item)
+        runs.append(cur)
+        for run in runs:
+            peak = max(run, key=lambda r: r[1])
+            x = pct(x_of(peak[0]), W)
+            if rain_labels and abs(x - rain_labels[-1]["x"]) < 3.5:
+                continue
+            total = sum(mm for _, mm, _ in run)
+            top = max(peak[1] / scale * RAIN_MAX, 3.0)
+            rain_labels.append({
+                "x": x,
+                "bottom": pct(top, H),
+                "label": rain_fmt(total) if rain_fmt else f"{total:.1f}",
+            })
+
+    # ---- Temperature curves + vertical "Now" divider
+    stroke = 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"'
+    if past_path:
+        parts.append(
+            f'<path d="{past_path}" fill="none" stroke="{COLOR_PAST}" stroke-width="3.6" {stroke}/>'
+        )
+    if future_path:
+        parts.append(
+            f'<path d="{future_path}" fill="none" stroke="{COLOR_FUTURE}" stroke-width="3.2" '
+            f'stroke-dasharray="7,5" {stroke}/>'
+        )
+    nx = x_of(now_ts)
+    parts.append(
+        f'<line x1="{nx:.1f}" y1="8" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.8" '
+        f'stroke-dasharray="4,3" vector-effect="non-scaling-stroke"/>'
+    )
+
+    svg = (
+        f'<svg class="fg-svg" viewBox="0 0 {W} {H}" preserveAspectRatio="none" '
+        f'xmlns="http://www.w3.org/2000/svg">{"".join(parts)}</svg>'
+    )
+
+    # ---- Temperature markers: Now, Max, Min, then every 6h (de-duplicated)
+    def mark(kind, ts, v, pos=None):
+        y = y_of(v)
+        if pos is None:
+            yp, yn = _interp(allpts, ts - 3600), _interp(allpts, ts + 3600)
+            pos = _label_position(
+                y_of(yp) if yp is not None else None,
+                y,
+                y_of(yn) if yn is not None else None,
+            )
+        return {
+            "kind": kind,
+            "x": pct(x_of(ts), W),
+            "y": pct(y, H),
+            "label": _fmt_temp(v),
+            "pos": pos,
+        }
+
+    marks = []
+    now_val = _interp(allpts, now_ts)
+    if now_val is not None:
+        yp, yn = _interp(allpts, now_ts - 3600), _interp(allpts, now_ts + 3600)
+        now_pos = "upleft" if (yp is None or yn is None or yn >= yp) else "upright"
+        marks.append(mark("now", now_ts, now_val, now_pos))
+
+    i_max, i_min = temps.index(tmax), temps.index(tmin)
+    for kind, i in (("max", i_max), ("min", i_min)):
+        ts = allpts[i][0]
+        x_pct = pct(x_of(ts), W)
+        if any(abs(x_pct - m["x"]) < 5.5 for m in marks):
+            continue
+        pos = "down" if kind == "max" else "up"
+        marks.append(mark(kind, ts, allpts[i][1], pos))
+
+    # ---- Clock ticks every 3 hours (minor = odd 3h ticks hidden on narrow portrait screens)
+    hours, icons = [], []
+    first_hour = (start // 3600 + 1) * 3600
+    for ts in range(int(first_hour), int(end), 3600):
+        local = datetime.fromtimestamp(ts, tz)
+        x = pct(x_of(ts), W)
+        if local.hour % 6 == 0 and all(abs(x - m["x"]) > 8.5 for m in marks):
+            v = _interp(allpts, ts)
+            if v is not None:
+                marks.append(mark("step", ts, v))
+        if local.hour % 3 == 0 and abs(x - 50) > 4.5:
+            is_minor = local.hour % 6 != 0
+            if local.hour == 0 and days_abbr:
+                hours.append({"x": x, "label": days_abbr[local.weekday()], "day": True,
+                              "minor": False, "near": abs(x - 50) < 9.5})
+            else:
+                text = local.strftime(hour_fmt)
+                hours.append({
+                    "x": x,
+                    "label": text.lstrip("0") if "%I" in hour_fmt else text,
+                    "day": False,
+                    "minor": is_minor,
+                    "near": abs(x - 50) < 9.5,
+                })
+    hours.append({"x": 50.0, "label": now_label, "day": True, "now": True, "minor": False})
+
+    # ---- Weather icons (every `icon_step` hours) and day/night sunshine bar
+    segments = []
+    for e in hourly or []:
+        ts = e["ts"]
+        if not (start - 1800 <= ts <= end + 1800):
+            continue
+        if show_icons and start < ts < end and e.get("code") is not None:
+            local_h = datetime.fromtimestamp(ts, tz).hour
+            if local_h % icon_step == 0:
+                icons.append({
+                    "x": pct(x_of(ts), W),
+                    "icon": weather_icon_name(e["code"], is_day=e.get("is_day", True)),
+                    "minor": local_h % (icon_step * 2) != 0,
+                })
+        if e.get("is_day") is None:
+            continue
+        a, b = max(ts - 1800, start), min(ts + 1800, end)
+        if b <= a:
+            continue
+        kind = "day" if e["is_day"] else "night"
+        if segments and segments[-1]["kind"] == kind and abs(segments[-1]["b"] - a) < 60:
+            segments[-1]["b"] = b
+        else:
+            segments.append({"kind": kind, "a": a, "b": b})
+
+    day_night = []
+    for idx, s in enumerate(segments):
+        left_x = 0.0 if idx == 0 else x_of(s["a"])
+        right_x = float(W) if idx == len(segments) - 1 else x_of(s["b"])
+        day_night.append({
+            "kind": s["kind"],
+            "left": pct(left_x, W),
+            "width": pct(right_x - left_x, W),
+        })
+
+    return {
+        "svg": svg,
+        "marks": marks,
+        "hours": hours,
+        "icons": icons,
+        "day_night": day_night,
+        "rain_labels": rain_labels,
+        "has_past": len(past) >= 2,
+        "has_future": len(future) >= 2,
+    }

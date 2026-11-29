@@ -32,7 +32,15 @@
     "graph_future": "Forecast",
     "rain_forecast_6h": "Next 6h",
     "stale": "Offline - cached data",
-    "feels_like": "Feels like"
+    "feels_like": "Feels like",
+    "sun": "Sun",
+    "sunrise": "Sunrise",
+    "sunset": "Sunset",
+    "gust_short": "gust",
+    "dew_short": "Dew",
+    "uv": "UV",
+    "visibility": "Visibility",
+    "air": "Air"
   },
   "days_abbr": [
     "Mon",
@@ -137,5 +145,13 @@
     "95": "Thunderstorm",
     "96": "Thunderstorm with hail",
     "99": "Severe thunderstorm"
-  }
+  },
+  "aqi_scale": [
+    "Good",
+    "Fair",
+    "Moderate",
+    "Poor",
+    "Very poor",
+    "Extreme"
+  ]
 }

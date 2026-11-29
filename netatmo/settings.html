@@ -6,12 +6,6 @@
         {% endfor %}
     </select>
 
-    <label for="theme" class="form-label">Theme:</label>
-    <select id="theme" name="theme" class="form-input">
-        <option value="classic">Classic (cards)</option>
-        <option value="poster">Poster (big outdoor panel)</option>
-    </select>
-
     <label for="units" class="form-label">Units:</label>
     <select id="units" name="units" class="form-input">
         <option value="auto">Automatic (Netatmo account)</option>
@@ -38,6 +32,17 @@
     <div class="form-group"><input type="checkbox" data-flag="displayRefreshTime"><span>Refresh time</span></div>
     <div class="form-group"><input type="checkbox" data-flag="show_forecast"><span>4-day forecast</span></div>
     <div class="form-group"><input type="checkbox" data-flag="show_graph"><span>Temperature graph (-24h / +24h)</span></div>
+    <div class="form-group">
+        <input type="checkbox" data-flag="displayGraphIcons"><span>Graph icons every</span>
+        <select id="graphIconStep" name="graphIconStep" class="form-input">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="12">12</option>
+        </select>
+        <span>hours</span>
+    </div>
     <div class="form-group"><input type="checkbox" data-flag="show_moon"><span>Moon phase</span></div>
 </div>
 
@@ -99,12 +104,13 @@
         if (cb.form) cb.form.addEventListener('reset', () => setTimeout(() => { hidden.value = cb.checked ? 'true' : 'false'; }));
     });
 
-    ['language', 'theme', 'units', 'latitude', 'longitude', 'station_name',
+    ['language', 'units', 'latitude', 'longitude', 'station_name', 'graphIconStep',
      'name_main_indoor', 'name_outdoor', 'name_wind', 'name_rain',
      'name_indoor_1', 'name_indoor_2', 'name_indoor_3'].forEach(name => {
         const el = document.querySelector(`[name="${name}"]`);
         if (el && settings[name] !== undefined) el.value = settings[name];
     });
+    if (!settings.graphIconStep) document.getElementById('graphIconStep').value = '3';
 
     function validCoord(value, min, max) {
         const n = Number(value.replace(',', '.'));

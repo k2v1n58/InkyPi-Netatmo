@@ -39,11 +39,13 @@ def test_units():
     assert h.conv_temp(None, "metric") is None
 
 
-def test_dew_point_and_co2():
+def test_dew_point_and_statuses():
     assert h.calculate_dew_point(20, 50) == pytest.approx(9.3, abs=0.1)
     assert h.calculate_dew_point(20, 0) is None
     assert h.calculate_dew_point(None, 50) is None
     assert [h.co2_status(v) for v in (500, 900, 1500, None)] == ["good", "fair", "poor", "unknown"]
+    assert [h.aqi_status(v) for v in (20, 45, 70, 95, None)] == ["good", "fair", "moderate", "poor", "unknown"]
+    assert [h.uv_status(v) for v in (1.5, 4.0, 6.5, 9.0, None)] == ["good", "fair", "moderate", "poor", "unknown"]
 
 
 def test_cardinals():
@@ -59,7 +61,7 @@ def test_moon():
     assert full["illumination"] >= 99
     new = h.get_moon_phase(datetime(2000, 1, 6, 18, 14, tzinfo=timezone.utc))
     assert new["illumination"] <= 1
-    # 1er novembre 2026 : 60 % à 0 h UTC (spaceweatherlive.com), 54 % à midi UTC
+    # Nov 1, 2026: 60% at 0h UTC, 54% at noon UTC
     assert h.get_moon_phase(datetime(2026, 11, 1, tzinfo=timezone.utc))["illumination"] == 60
     assert h.get_moon_phase(datetime(2026, 11, 1, 12, tzinfo=timezone.utc))["illumination"] == 54
     assert moon_icon_name(14.7) == "fullmoon"
@@ -90,11 +92,11 @@ def _open_meteo():
         "utc_offset_seconds": 0,
         "current": {"weather_code": 0, "is_day": 0},
         "daily": {
-            "time": [(base + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(4)],
-            "weather_code": [0, 61, 3, 95],
-            "temperature_2m_max": [10, 11, 12, 13],
-            "temperature_2m_min": [1, 2, 3, 4],
-            "precipitation_probability_max": [0, 50, None, 90],
+            "time": [(base + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(5)],
+            "weather_code": [0, 61, 3, 95, 1],
+            "temperature_2m_max": [10, 11, 12, 13, 14],
+            "temperature_2m_min": [1, 2, 3, 4, 5],
+            "precipitation_probability_max": [0, 50, None, 90, 10],
         },
         "hourly": {"time": times, "temperature_2m": list(range(len(times))), "precipitation": [0.5] * len(times)},
     }
@@ -103,9 +105,10 @@ def _open_meteo():
 def test_parse_forecast():
     tr = load_translations("en")
     days, icon = h.parse_forecast(_open_meteo(), tr["days_abbr"], tr["weather_codes"], "Today")
-    assert len(days) == 4 and days[0]["date_label"] == "Today"
+    assert len(days) == 5 and days[0]["date_label"] == "Today"
     assert days[3]["icon"] == "11d" and days[2]["rain_prob"] is None
-    assert icon == "01n"  # ciel dégagé, de nuit
+    assert all(0 <= d["bar"][0] <= d["bar"][1] <= 100 for d in days)
+    assert icon == "01n"  # clear sky at night
     assert h.parse_forecast(None, [], {})[0] == []
 
 
@@ -115,21 +118,6 @@ def test_hourly_starts_at_current_hour_not_midnight():
     assert pts[0][1] == 5  # series index 5 = current hour
     now = datetime.now(timezone.utc).timestamp()
     assert abs(pts[0][0] - now) <= 3600
-
-
-def test_sparkline():
-    now = 1_000_000
-    past = [(now - 3600 * (24 - i), 10 + i % 5) for i in range(24)]
-    fut = [(now + 3600 * (i + 1), 12) for i in range(24)]
-    rain = [(now + 3600 * (i + 1), 1.5 if i == 3 else 0.0) for i in range(24)]
-    svg, markers, vmin, vmax = h.build_sparkline(past, fut, now, precip=rain)
-    assert svg.startswith("<svg") and vmin == 10 and vmax == 14
-    assert 'stroke-dasharray="5,4"' in svg
-    assert svg.count("<rect") == 1  # single rain bar
-    kinds = {m["kind"] for m in markers}
-    assert "now" in kinds and all(0 <= m["x"] <= 100 and 0 <= m["y"] <= 100 for m in markers)
-    assert h.build_sparkline([], [], now) == ("", [], None, None)
-    assert h.build_sparkline([(now, 1)], [], now)[0] == ""
 
 
 def test_forecast_labels_have_no_date():
@@ -146,16 +134,13 @@ def test_station_coordinates_use_geojson_order():
     assert h.station_coordinates({"place": {"location": [999, 999]}}) is None
 
 
-def test_current_reading_sits_on_now_and_replaces_stale_hourly_average():
+def test_current_reading_replaces_stale_hourly_average():
     now = 1_000_000
-    history = [(now - 7200, 8.0), (now - 3600, 9.0), (now - 600, 11.0)]  # last average: 10 min
+    history = [(now - 7200, 8.0), (now - 3600, 9.0), (now - 600, 11.0)]  # last average: 10 min ago
     merged = h.merge_current_reading(history, now, 9.3)
     assert merged[-1] == (now, 9.3)
     assert (now - 600, 11.0) not in merged  # too-recent average removed
     assert len(merged) == 3
-    _, markers, _, _ = h.build_sparkline(merged, [(now + 3600, 10.0)], now)
-    now_marker = next(m for m in markers if m["kind"] == "now")
-    assert now_marker["label"] == "9.3°" and now_marker["x"] == 50.0
     assert h.merge_current_reading(history, now, None)[-1][0] <= now - 1800
 
 
@@ -172,25 +157,14 @@ def test_calm_wind_has_no_direction():
     assert h.get_cardinal(-1, cardinals) == ""
 
 
-def test_forecast_never_starts_before_now():
-    now = 1_000_000
-    past = [(now - 3600, 5.0), (now, 6.0)]
-    future = [(now - 1800, 4.0), (now + 1800, 7.0), (now + 5400, 8.0)]
-    svg, _, _, _ = h.build_sparkline(past, future, now)
-    # Point at now-30 min is ignored: curve does not go backwards
-    assert svg and svg.count("stroke-dasharray=\"5,4\"") == 1
-    xs = [float(p.split(",")[0]) for p in svg.split('stroke="#1c5fd4"')[0].rsplit("<path d=\"M ", 1)[1].split('"')[0].replace("L ", "").split()]
-    assert xs == sorted(xs)
-
-
 def test_dst_aware_hourly_timestamps():
     from datetime import datetime as dt
     zone = h._zone("Europe/Paris")
     if zone is None:  # tzdata database missing on this host
         return
-    before = h._local_to_utc_ts(dt(2026, 10, 25, 1, 0), zone, 7200)   # CEST (UTC+2)
-    after = h._local_to_utc_ts(dt(2026, 10, 25, 4, 0), zone, 7200)    # CET (UTC+1)
-    assert after - before == 4 * 3600  # 3 h locales mais 4 h réelles
+    before = h._local_to_utc_ts(dt(2026, 10, 25, 1, 0), zone, 7200)  # CEST (UTC+2)
+    after = h._local_to_utc_ts(dt(2026, 10, 25, 4, 0), zone, 7200)   # CET (UTC+1)
+    assert after - before == 4 * 3600  # 3 local hours = 4 real hours
 
 
 def test_station_response_not_json_dict_is_a_netatmo_error():

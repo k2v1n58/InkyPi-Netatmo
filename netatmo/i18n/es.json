@@ -32,7 +32,15 @@
     "graph_future": "Previsión",
     "rain_forecast_6h": "Próx. 6h",
     "stale": "Sin conexión - datos en caché",
-    "feels_like": "Sensación"
+    "feels_like": "Sensación",
+    "sun": "Sol",
+    "sunrise": "Amanecer",
+    "sunset": "Atardecer",
+    "gust_short": "ráf.",
+    "dew_short": "Rocío",
+    "uv": "UV",
+    "visibility": "Visibilidad",
+    "air": "Aire"
   },
   "days_abbr": [
     "Lun",
@@ -137,5 +145,13 @@
     "95": "Tormenta",
     "96": "Tormenta con granizo",
     "99": "Tormenta severa"
-  }
+  },
+  "aqi_scale": [
+    "Buena",
+    "Aceptable",
+    "Moderada",
+    "Mala",
+    "Muy mala",
+    "Extrema"
+  ]
 }

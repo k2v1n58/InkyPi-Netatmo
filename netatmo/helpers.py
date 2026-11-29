@@ -1,4 +1,4 @@
-"""Pure utility functions (formatting, units, moon, dew point, Open-Meteo, charts).
+"""Pure utility functions (formatting, units, moon, dew point, Open-Meteo).
 
 No dependencies on InkyPi here: this module is isolated and unit-testable.
 """
@@ -15,6 +15,7 @@ from .moon import moon_illumination
 logger = logging.getLogger(__name__)
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
 TREND_SYMBOLS = {"up": "↑", "down": "↓", "stable": "→"}
 
@@ -68,7 +69,7 @@ def station_coordinates(device):
 
 
 # ---------------------------------------------------------------------------
-# Formatting and conversions
+# Formatting, conversions, and semantic status helpers
 # ---------------------------------------------------------------------------
 
 def to_float(val):
@@ -154,6 +155,34 @@ def co2_status(co2):
     return "poor"
 
 
+def aqi_status(aqi):
+    """good / fair / moderate / poor / unknown for European AQI."""
+    v = to_float(aqi)
+    if v is None:
+        return "unknown"
+    if v < 40:
+        return "good"
+    if v < 60:
+        return "fair"
+    if v < 80:
+        return "moderate"
+    return "poor"
+
+
+def uv_status(uv):
+    """good / fair / moderate / poor / unknown for UV index."""
+    v = to_float(uv)
+    if v is None:
+        return "unknown"
+    if v < 3:
+        return "good"
+    if v < 6:
+        return "fair"
+    if v < 8:
+        return "moderate"
+    return "poor"
+
+
 def calculate_dew_point(temp_c, humidity):
     """Dew point in °C (Magnus-Tetens formula), None if calculation fails."""
     t = to_float(temp_c)
@@ -204,6 +233,7 @@ def get_cardinal(degrees, cardinals):
 
 SYNODIC_MONTH = 29.53058770576
 
+
 def get_moon_phase(dt=None, moon_phases=None):
     """Lunar phase: name, illumination (%), and age in days."""
     if dt is None:
@@ -227,15 +257,26 @@ def get_moon_phase(dt=None, moon_phases=None):
 # ---------------------------------------------------------------------------
 
 def fetch_open_meteo(lat, lon, units="metric", timeout=10):
-    """Queries Open-Meteo. Returns raw JSON or None on failure."""
+    """Queries Open-Meteo for current weather (fallback when Netatmo modules are
+    absent/disabled), daily forecast, sunrise/sunset, visibility, and hourly series
+    covering -25h to +26h for the -24h / +24h graph.
+
+    Wind speeds remain in km/h, precipitation in mm, and pressure in hPa so they
+    match Netatmo's native metric base units; temperatures follow `units`.
+    Returns raw JSON or None on failure.
+    """
     params = {
         "latitude": lat,
         "longitude": lon,
-        "current": "weather_code,is_day",
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-        "hourly": "temperature_2m,precipitation",
+        "current": ("temperature_2m,apparent_temperature,relative_humidity_2m,"
+                    "surface_pressure,weather_code,is_day,"
+                    "wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation"),
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+        "hourly": "temperature_2m,precipitation,weather_code,is_day,visibility",
         "timezone": "auto",
-        "forecast_days": 4,
+        "forecast_days": 5,
+        "past_hours": 25,
+        "forecast_hours": 26,
     }
     if units == "imperial":
         params["temperature_unit"] = "fahrenheit"
@@ -248,10 +289,12 @@ def fetch_open_meteo(lat, lon, units="metric", timeout=10):
         return None
 
 
-def parse_forecast(data, days_abbr, weather_codes, today_label="Today"):
+def parse_forecast(data, days_abbr, weather_codes, today_label="Today", bar_days=4):
     """Transforms Open-Meteo JSON into forecast day structures.
 
     Temperatures remain in the units requested from the API.
+    Includes relative temperature range bars `(left_pct, right_pct)` across
+    the upcoming `bar_days` forecast days.
     Returns (days_list, current_icon_or_None).
     """
     daily = (data or {}).get("daily") or {}
@@ -278,14 +321,33 @@ def parse_forecast(data, days_abbr, weather_codes, today_label="Today"):
         code = at(codes, i)
         code_str = str(int(code)) if to_float(code) is not None else "0"
         prob = to_float(at(probs, i))
+        lo_raw = to_float(at(mins, i))
+        hi_raw = to_float(at(maxs, i))
         days.append({
             "date_label": label,
             "weather": weather_codes.get(code_str, ""),
             "icon": weather_icon_name(code_str),
-            "temp_min": fmt_int(at(mins, i)),
-            "temp_max": fmt_int(at(maxs, i)),
+            "temp_min_raw": lo_raw,
+            "temp_max_raw": hi_raw,
+            "temp_min": fmt_int(lo_raw),
+            "temp_max": fmt_int(hi_raw),
             "rain_prob": int(round(prob)) if prob is not None else None,
+            "bar": (0, 100),
         })
+
+    # Compute relative temperature range bars over the displayed upcoming forecast days
+    upcoming = days[1:1 + bar_days] if len(days) > 1 else days
+    span = [d for d in upcoming if d["temp_min_raw"] is not None and d["temp_max_raw"] is not None]
+    if span:
+        lo_all = min(d["temp_min_raw"] for d in span)
+        hi_all = max(d["temp_max_raw"] for d in span)
+        rng = max(hi_all - lo_all, 1.0)
+        for d in days:
+            if d["temp_min_raw"] is not None and d["temp_max_raw"] is not None:
+                d["bar"] = (
+                    max(0, min(100, round((d["temp_min_raw"] - lo_all) / rng * 100))),
+                    max(0, min(100, round((d["temp_max_raw"] - lo_all) / rng * 100))),
+                )
 
     current = (data or {}).get("current") or {}
     code = current.get("weather_code")
@@ -345,9 +407,85 @@ def upcoming_hourly(data, hours=24):
     return temp_pts, precip
 
 
-# ---------------------------------------------------------------------------
-# Chart / Sparkline
-# ---------------------------------------------------------------------------
+def fetch_air_quality(lat, lon, timeout=10):
+    """UV index and European AQI (hourly). {} if unavailable: never blocking."""
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "timezone": "auto",
+        "forecast_days": 1,
+        "hourly": "european_aqi,uv_index",
+    }
+    try:
+        res = requests.get(AIR_QUALITY_URL, params=params, timeout=timeout)
+        res.raise_for_status()
+        return res.json()
+    except (requests.exceptions.RequestException, ValueError) as e:
+        logger.warning("Open-Meteo air quality unavailable: %s", e)
+        return {}
+
+
+def current_hour_value(data, key):
+    """Hourly value of `key` for the location's current hour, or None."""
+    hourly = (data or {}).get("hourly") or {}
+    offset = int((data or {}).get("utc_offset_seconds") or 0)
+    target = (datetime.now(timezone.utc) + timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:00")
+    times, values = hourly.get("time") or [], hourly.get(key) or []
+    for i, t in enumerate(times):
+        if t == target and i < len(values):
+            return to_float(values[i])
+    return None
+
+
+def hourly_series(data):
+    """All hourly Open-Meteo entries with UTC timestamps (DST-aware).
+
+    Returns a list of dicts: ts, temp, precip (mm), code, is_day.
+    """
+    hourly = (data or {}).get("hourly") or {}
+    times = hourly.get("time") or []
+    offset = int((data or {}).get("utc_offset_seconds") or 0)
+    zone = _zone((data or {}).get("timezone"))
+
+    def at(key, i):
+        seq = hourly.get(key) or []
+        return seq[i] if i < len(seq) else None
+
+    out = []
+    for i, t in enumerate(times):
+        try:
+            local = datetime.strptime(t, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            continue
+        code = at("weather_code", i)
+        out.append({
+            "ts": _local_to_utc_ts(local, zone, offset),
+            "temp": to_float(at("temperature_2m", i)),
+            "precip": to_float(at("precipitation", i)),
+            "code": int(code) if to_float(code) is not None else None,
+            "is_day": bool(at("is_day", i)) if at("is_day", i) is not None else None,
+        })
+    return out
+
+
+def daily_clock(data, key, time_fmt):
+    """Today's sunrise / sunset ("2026-11-21T08:08") formatted, or None."""
+    vals = ((data or {}).get("daily") or {}).get(key) or []
+    try:
+        text = datetime.strptime(vals[0], "%Y-%m-%dT%H:%M").strftime(time_fmt)
+    except (IndexError, TypeError, ValueError):
+        return None
+    return text.lstrip("0") if "%I" in time_fmt else text
+
+
+def visibility_km(data):
+    """Current visibility in km (Open-Meteo returns ft when imperial is requested)."""
+    vis = current_hour_value(data, "visibility")
+    if vis is None:
+        return None
+    unit = (((data or {}).get("hourly_units") or {}).get("visibility") or "m").lower()
+    return vis * 0.0003048 if unit in ("ft", "feet") else vis / 1000.0
+
 
 def merge_current_reading(history, now_ts, current, guard=1800):
     """Bridges hourly history with live instantaneous reading placed at 'Now'.
@@ -361,135 +499,3 @@ def merge_current_reading(history, now_ts, current, guard=1800):
     if current is not None:
         merged.append((now_ts, current))
     return merged
-
-
-COLOR_PAST = "#d9480f"    # Orange: Netatmo measured readings
-COLOR_FUTURE = "#1c5fd4"  # Blue: Open-Meteo forecasts
-
-
-def build_sparkline(past, future, now_ts, precip=None, width=240, height=90, span_hours=24):
-    """Builds the -24h -> now -> +24h temperature and precipitation sparkline.
-
-    past / future : lists of (timestamp_utc, value) already converted.
-    precip        : list of (timestamp_utc, mm) forecast rain bars.
-    X positions are proportional to real time. The SVG is stretched
-    (preserveAspectRatio=none): it contains lines only; marker points and labels
-    are returned as percentages (`markers`) to be rendered in HTML without distortion.
-
-    Returns (svg, markers, min_value, max_value) or ("", [], None, None).
-    """
-    past = [p for p in past if p[1] is not None]
-    future = [p for p in future if p[1] is not None and p[0] > now_ts]
-    if len(past) + len(future) < 2:
-        return "", [], None, None
-
-    values = [v for _, v in past + future]
-    vmin, vmax = min(values), max(values)
-    vrange = max(vmax - vmin, 1.0)
-    pad_x, pad_top, pad_bottom = 4, 16, 16
-    span = span_hours * 3600.0
-    inner_w, inner_h = width - 2 * pad_x, height - pad_top - pad_bottom
-
-    def ratio(ts):
-        return min(max((ts - (now_ts - span)) / (2 * span), 0.0), 1.0)
-
-    def xy(ts, val):
-        x = pad_x + ratio(ts) * inner_w
-        y = pad_top + (1 - (val - vmin) / vrange) * inner_h
-        return round(x, 1), round(y, 1)
-
-    stroke = 'vector-effect="non-scaling-stroke"'
-    parts = []
-
-    # Gridlines: -12h / +12h, and min / max baselines
-    for hours in (-12, 12):
-        gx = round(pad_x + ratio(now_ts + hours * 3600) * inner_w, 1)
-        parts.append(
-            f'<line x1="{gx}" y1="0" x2="{gx}" y2="{height}" stroke="#b8b8b8" stroke-width="1.2" {stroke}/>'
-        )
-    for val in (vmin, vmax):
-        _, gy = xy(now_ts, val)
-        parts.append(
-            f'<line x1="0" y1="{gy}" x2="{width}" y2="{gy}" stroke="#888" stroke-width="1.2" '
-            f'stroke-dasharray="3,3" {stroke}/>'
-        )
-
-    # Forecast rain: blue bars along the bottom
-    bars = [(ts, mm) for ts, mm in (precip or []) if mm is not None and mm >= 0.2]
-    if bars:
-        scale = max(max(mm for _, mm in bars), 2.0)
-        bar_w = round(inner_w / (2 * span_hours) * 0.8, 2)
-        for ts, mm in bars:
-            bx, _ = xy(ts, vmin)
-            bh = max(round(mm / scale * pad_top * 2.2, 1), 1.5)
-            parts.append(
-                f'<rect x="{round(bx - bar_w / 2, 2)}" y="{round(height - bh, 1)}" width="{bar_w}" '
-                f'height="{bh}" fill="{COLOR_FUTURE}" fill-opacity="0.45"/>'
-            )
-
-    now_x = round(pad_x + 0.5 * inner_w, 1)
-    parts.append(
-        f'<line x1="{now_x}" y1="0" x2="{now_x}" y2="{height}" stroke="#000" '
-        f'stroke-width="1.6" stroke-dasharray="4,3" {stroke}/>'
-    )
-
-    past_xy = [xy(ts, v) for ts, v in past]
-    future_xy = [xy(ts, v) for ts, v in future]
-
-    if len(past_xy) >= 2:
-        line = "M " + " L ".join(f"{x},{y}" for x, y in past_xy)
-        area = f"{line} L {past_xy[-1][0]},{height} L {past_xy[0][0]},{height} Z"
-        parts.append(f'<path d="{area}" fill="{COLOR_PAST}" fill-opacity="0.16" stroke="none"/>')
-        parts.append(
-            f'<path d="{line}" fill="none" stroke="{COLOR_PAST}" stroke-width="3.4" '
-            f'stroke-linejoin="round" stroke-linecap="round" {stroke}/>'
-        )
-
-    if future_xy:
-        # Forecast starts at the last measured point for a continuous curve
-        seq = ([past_xy[-1]] if past_xy else []) + future_xy
-        if len(seq) >= 2:
-            line = "M " + " L ".join(f"{x},{y}" for x, y in seq)
-            parts.append(
-                f'<path d="{line}" fill="none" stroke="{COLOR_FUTURE}" stroke-width="3.0" '
-                f'stroke-dasharray="5,4" stroke-linejoin="round" {stroke}/>'
-            )
-
-    svg = (
-        f'<svg class="sparkline-svg" viewBox="0 0 {width} {height}" '
-        f'preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">{"".join(parts)}</svg>'
-    )
-
-    # HTML markers: current reading, maximum, and minimum
-    def marker(kind, ts, val, decimals):
-        x, y = xy(ts, val)
-        return {
-            "kind": kind,
-            "x": round(x / width * 100, 1),
-            "y": round(y / height * 100, 1),
-            "label": f"{fmt_float(val, decimals)}°",
-        }
-
-    markers = []
-    now_marker = None
-    if past:
-        now_marker = marker("now", past[-1][0], past[-1][1], 1)
-        # Place label opposite to incoming curve direction
-        dy = past_xy[-1][1] - past_xy[-2][1] if len(past_xy) >= 2 else 0
-        low_in_plot = now_marker["y"] > 62  # Point near bottom: no room underneath
-        if dy < -1.5:
-            now_marker["pos"] = "upleft"
-        elif dy > 1.5:
-            now_marker["pos"] = "upright" if low_in_plot else "downleft"
-        else:
-            now_marker["pos"] = "up"
-        markers.append(now_marker)
-
-    for kind, pick in (("max", max), ("min", min)):
-        ts, val = pick(reversed(past + future), key=lambda p: p[1])  # Tie-breaker: pick most recent point
-        m = marker(kind, ts, val, 0)
-        if now_marker and abs(m["x"] - now_marker["x"]) < 14 and abs(m["y"] - now_marker["y"]) < 22:
-            continue  # Too close to current value marker
-        markers.append(m)
-
-    return svg, markers, vmin, vmax
