@@ -61,7 +61,6 @@
     <section class="graph">
         <div class="fg-plot">
             {{ graph.svg|safe }}
-            <div class="dnl">{% for s in graph.day_night %}<i class="dnl-{{ s.kind }}" style="left: {{ s.left }}%; width: {{ s.width }}%;"></i>{% endfor %}</div>
             {% for m in graph.marks %}<span class="mk mk-{{ m.kind }} pos-{{ m.pos }}{% if m.x > 50 %} fut{% endif %}" style="left: {{ m.x }}%; top: {{ m.y }}%;"><i></i><b>{{ m.label }}</b></span>{% endfor %}
             {% for r in graph.rain_labels %}<span class="rl" style="left: {{ r.x }}%; bottom: {{ r.bottom }}%;">{{ r.label }}</span>{% endfor %}
         </div>

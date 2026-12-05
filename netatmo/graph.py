@@ -23,7 +23,7 @@ COLOR_FUTURE = "#1c5fd4"    # Forecast (Open-Meteo)
 COLOR_RAIN = "#1c5fd4"
 
 W, H = 760, 122
-TEMP_TOP, TEMP_BOTTOM = 34, 88
+TEMP_TOP, TEMP_BOTTOM = 26, 88
 RAIN_MAX = 30               # Tallest rain bar
 SPAN = 24 * 3600            # Seconds on each side of "Now"
 
@@ -222,7 +222,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
         )
     nx = x_of(now_ts)
     parts.append(
-        f'<line x1="{nx:.1f}" y1="6" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.8" '
+        f'<line x1="{nx:.1f}" y1="0" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.8" '
         f'stroke-dasharray="4,3" vector-effect="non-scaling-stroke"/>'
     )
 
@@ -292,13 +292,12 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                 })
     hours.append({"x": 50.0, "label": now_label, "day": True, "now": True, "minor": False})
 
-    # ---- Weather icons (every `icon_step` hours) and day/night sunshine bar
-    segments = []
-    for e in hourly or []:
-        ts = e["ts"]
-        if not (start - 1800 <= ts <= end + 1800):
-            continue
-        if show_icons and start < ts < end and e.get("code") is not None:
+    # ---- Weather icons (every `icon_step` hours) from Open-Meteo hourly data
+    if show_icons:
+        for e in hourly or []:
+            ts = e["ts"]
+            if not (start < ts < end) or e.get("code") is None:
+                continue
             local_h = datetime.fromtimestamp(ts, tz).hour
             ix = pct(x_of(ts), W)
             if local_h % icon_step == 0 and 1.2 <= ix <= 98.8:
@@ -307,33 +306,12 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                     "icon": weather_icon_name(e["code"], is_day=e.get("is_day", True)),
                     "minor": local_h % (icon_step * 2) != 0,
                 })
-        if e.get("is_day") is None:
-            continue
-        a, b = max(ts - 1800, start), min(ts + 1800, end)
-        if b <= a:
-            continue
-        kind = "day" if e["is_day"] else "night"
-        if segments and segments[-1]["kind"] == kind and abs(segments[-1]["b"] - a) < 60:
-            segments[-1]["b"] = b
-        else:
-            segments.append({"kind": kind, "a": a, "b": b})
-
-    day_night = []
-    for idx, s in enumerate(segments):
-        left_x = 0.0 if idx == 0 else x_of(s["a"])
-        right_x = float(W) if idx == len(segments) - 1 else x_of(s["b"])
-        day_night.append({
-            "kind": s["kind"],
-            "left": pct(left_x, W),
-            "width": pct(right_x - left_x, W),
-        })
 
     return {
         "svg": svg,
         "marks": marks,
         "hours": hours,
         "icons": icons,
-        "day_night": day_night,
         "rain_labels": rain_labels,
         "has_past": len(past) >= 2,
         "has_future": len(future) >= 2,

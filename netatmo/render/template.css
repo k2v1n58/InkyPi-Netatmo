@@ -205,20 +205,6 @@ b { font-weight: 800; }
     text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
 }
 
-/* Thin sunshine / day-night horizontal bar at top of graph */
-.dnl {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 0.35rem;
-    border-radius: 1rem;
-    overflow: hidden;
-}
-.dnl i { position: absolute; top: 0; bottom: 0; }
-.dnl-day { background: #f2b632; }
-.dnl-night { background: #2b3a67; }
-
 /* Hours right below baseline (every 3h in landscape), weather icons below hours */
 .fg-hours { position: relative; height: 1.35rem; flex: none; margin-top: 0.15rem; }
 .fg-hours span {

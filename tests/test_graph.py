@@ -34,12 +34,10 @@ def test_markers_stay_within_padded_edges_and_avoid_duplicates():
         assert all(abs(s["x"] - o["x"]) > 8.0 for o in others)
 
 
-def test_icons_and_day_night_cover_both_halves():
+def test_icons_and_gradients_cover_both_halves():
     g = _graph()
     xs = [c["x"] for c in g["icons"]]
     assert min(xs) < 10 and max(xs) > 90 and len(xs) == 16  # every 3h over 48h
-    assert {s["kind"] for s in g["day_night"]} == {"day", "night"}
-    assert abs(sum(s["width"] for s in g["day_night"]) - 100) < 0.5
     assert 'id="tg-past"' in g["svg"] and 'id="tg-future"' in g["svg"]
 
 
