@@ -149,14 +149,14 @@ b { font-weight: 800; }
 .tone-bad      { color: var(--bad); }
 .tone-neutral  { color: var(--ink-2); }
 
-/* ---------- Compact Graph (-24h / +24h, borderless for airy E-Ink look) ---------- */
+/* ---------- Compact Graph (-24h / +24h, borderless with airy margins) ---------- */
 .graph {
-    flex: 1 1 0;
-    min-height: 12.2rem;
-    max-height: 14.4rem;
+    flex: 0 1 12.4rem;
+    min-height: 11.0rem;
+    max-height: 12.6rem;
     display: flex;
     flex-direction: column;
-    padding: 0.1rem 0 0.1rem;
+    margin: 0.45rem 1.2rem 0.3rem;
 }
 .fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.15rem solid var(--ink); }
 .fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -329,7 +329,7 @@ b { font-weight: 800; }
     .hero { justify-content: center; }
     .metrics { grid-template-columns: repeat(4, 1fr); }
     .tile { flex-direction: column; text-align: center; gap: 0.12rem; padding: 0.4rem 0.25rem; }
-    .graph { min-height: 15.5rem; max-height: 18rem; }
+    .graph { flex: 0 1 14.5rem; min-height: 13.5rem; max-height: 15.5rem; margin: 0.8rem 0.6rem; }
     .fg-icons img.minor, .fg-hours span.minor, .fg-hours span.near { display: none; }
     .bottom { flex-direction: column; gap: 0.7rem; flex: 1 1 auto; }
     .forecast { flex: none; min-height: 15rem; }
