@@ -65,16 +65,10 @@ b { font-weight: 800; }
     gap: 0.3rem;
     font-size: 1.25rem;
     font-weight: 800;
-    padding: 0.1rem 0.7rem;
-    border: 0.15rem solid var(--rule);
-    border-radius: 2rem;
 }
 .refresh {
     font-size: 1.25rem;
     font-weight: 800;
-    padding: 0.1rem 0.85rem;
-    border: 0.15rem solid var(--rule);
-    border-radius: 2rem;
 }
 .stale {
     font-size: 1.2rem;
@@ -119,9 +113,8 @@ b { font-weight: 800; }
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    padding: 0.45rem 0.55rem;
+    padding: 0.25rem 0.3rem;
     min-width: 0;
-    border-radius: 0.95rem;
 }
 .tile-icon { width: 2.6rem; height: 2.6rem; object-fit: contain; flex: none; }
 .tile-body { min-width: 0; line-height: 1.1; }
@@ -156,15 +149,14 @@ b { font-weight: 800; }
 .tone-bad      { color: var(--bad); }
 .tone-neutral  { color: var(--ink-2); }
 
-/* ---------- Compact Graph Card (weather-refresh inspired, -24h / +24h) ---------- */
+/* ---------- Compact Graph (-24h / +24h, borderless for airy E-Ink look) ---------- */
 .graph {
     flex: 1 1 0;
     min-height: 12.2rem;
-    max-height: 14.2rem;
+    max-height: 14.4rem;
     display: flex;
     flex-direction: column;
-    padding: 0.35rem 0.7rem 0.25rem;
-    border-radius: 1.1rem;
+    padding: 0.1rem 0 0.1rem;
 }
 .fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.15rem solid var(--ink); }
 .fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -213,13 +205,13 @@ b { font-weight: 800; }
     text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
 }
 
-/* Sunshine / day-night horizontal bar at top of graph */
+/* Thin sunshine / day-night horizontal bar at top of graph */
 .dnl {
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    height: 0.55rem;
+    height: 0.35rem;
     border-radius: 1rem;
     overflow: hidden;
 }
@@ -255,48 +247,28 @@ b { font-weight: 800; }
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: 0.45rem 0.3rem 0.4rem;
+    padding: 0.5rem 0.35rem 0.45rem;
 }
-.day-label { font-size: 1.4rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04rem; line-height: 1.05; }
-.day-icon { width: 3.6rem; height: 3.6rem; object-fit: contain; flex: none; }
-.day-temps { display: flex; gap: 0.5rem; align-items: baseline; font-size: 1.8rem; font-weight: 900; line-height: 1; }
+.day-label { font-size: 1.45rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04rem; line-height: 1.05; }
+.day-icon { width: 4.2rem; height: 4.2rem; object-fit: contain; flex: none; }
+.day-temps { display: flex; gap: 0.55rem; align-items: baseline; font-size: 1.9rem; font-weight: 900; line-height: 1; }
 .day-temps .hi { color: var(--hot); }
 .day-temps .lo { color: var(--cold); }
 
-/* Temperature range bar (crisp white bordered track, no grey fill) */
-.day-bar {
-    position: relative;
-    width: 86%;
-    height: 0.6rem;
-    border-radius: 1rem;
-    border: 0.12rem solid var(--div);
-    background: #fff;
-    overflow: hidden;
-    margin: 0.12rem 0;
-}
-.day-bar i {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 1rem;
-    background: linear-gradient(90deg, var(--cold), var(--warm), var(--hot));
-}
-
-.day-sep { width: 86%; height: 0.1rem; background: var(--div); }
+.day-sep { width: 84%; height: 0.1rem; background: var(--div); }
 
 .day-foot {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
     width: 90%;
-    font-size: 1.08rem;
+    font-size: 1.25rem;
     font-weight: 800;
     line-height: 1.1;
 }
-.day-foot span { display: inline-flex; align-items: center; gap: 0.14rem; white-space: nowrap; }
-.mini { width: 1.35rem; height: 1.35rem; object-fit: contain; }
-.mini-moon { width: 1.55rem; height: 1.55rem; object-fit: contain; }
-.day-rain { color: var(--rain); }
+.day-foot span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.mini { width: 1.45rem; height: 1.45rem; object-fit: contain; }
+.mini-moon { width: 1.85rem; height: 1.85rem; object-fit: contain; }
 
 /* Right Panel: Available Netatmo Indoor Sensors (Name, Temp, CO2, Humidity) */
 .rooms {

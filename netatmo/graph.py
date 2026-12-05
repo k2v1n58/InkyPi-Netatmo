@@ -222,7 +222,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
         )
     nx = x_of(now_ts)
     parts.append(
-        f'<line x1="{nx:.1f}" y1="8" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.8" '
+        f'<line x1="{nx:.1f}" y1="6" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.8" '
         f'stroke-dasharray="4,3" vector-effect="non-scaling-stroke"/>'
     )
 

@@ -11,9 +11,9 @@
 ## Features
 
 - **Outdoor hero (Netatmo + Open-Meteo)**: live outdoor temperature with trend, min/max of the day, apparent temperature (feels like, using Netatmo wind or Open-Meteo wind fallback), and current weather condition/icon.
-- **Metric tile cards (4×2 grid)**: sunrise, sunset, wind (speed, gusts, direction), rain (24h cumulative + 1h rate), humidity & calculated dew point, barometric pressure with trend, plus Open-Meteo UV index and European Air Quality Index with semantic color coding. Any disabled or missing Netatmo outdoor/wind/rain/pressure module automatically falls back to Open-Meteo.
-- **−24h / +24h graph**: measured Netatmo outdoor temperature & rain gauge history on the left, Open-Meteo hourly forecast & rain on the right, day/night sunshine bar along the top, 3-hourly clock ticks, and configurable weather icons (every 2, 3, 4, 6, or 12 hours).
-- **4-day forecast (Open-Meteo + local moon)**: weather icon, colored min/max temperatures, relative temperature range bar, rain probability, and locally computed moon phase (Jean Meeus algorithm).
+- **Metric tiles (4×2 grid)**: sunrise, sunset, wind (speed, gusts, direction), rain (24h cumulative + 1h rate), humidity & calculated dew point, barometric pressure with trend, plus Open-Meteo UV index and European Air Quality Index with semantic color coding. Any disabled or missing Netatmo outdoor/wind/rain/pressure module automatically falls back to Open-Meteo.
+- **−24h / +24h graph**: measured Netatmo outdoor temperature & rain gauge history on the left, Open-Meteo hourly forecast & rain on the right, thin day/night sunshine bar along the top, 3-hourly clock ticks, and configurable weather icons (every 2, 3, 4, 6, or 12 hours).
+- **4-day forecast (Open-Meteo + local moon)**: crisp framed day cards with weather icon, colored min/max temperatures, and locally computed moon phase (Jean Meeus algorithm).
 - **Indoor sensors (Netatmo)**: main station + up to 3 extra indoor modules on the right showing temperature with trend, humidity, and color-coded CO₂ level (green / orange / red badge).
 - **Location from your station**: latitude/longitude are read from Netatmo automatically; you can override them manually.
 - **Units**: automatic (follows your Netatmo account), metric, or imperial.

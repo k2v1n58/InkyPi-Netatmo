@@ -43,7 +43,7 @@
         {% if tiles %}
         <div class="metrics c{{ ((tiles|length) / 2)|round(0, 'ceil')|int }}">
             {% for m in tiles %}
-            <div class="card tile">
+            <div class="tile">
                 {{ ico(m.icon, "tile-icon") }}
                 <div class="tile-body">
                     <div class="tile-label">{{ m.label }}</div>
@@ -58,7 +58,7 @@
     {% endif %}
 
     {% if graph %}
-    <section class="card graph">
+    <section class="graph">
         <div class="fg-plot">
             {{ graph.svg|safe }}
             <div class="dnl">{% for s in graph.day_night %}<i class="dnl-{{ s.kind }}" style="left: {{ s.left }}%; width: {{ s.width }}%;"></i>{% endfor %}</div>
@@ -81,12 +81,12 @@
                 <div class="day-label">{{ d.date_label }}</div>
                 {{ ico(d.icon, "day-icon") }}
                 <div class="day-temps"><span class="lo">{{ d.temp_min }}&deg;</span><b class="hi">{{ d.temp_max }}&deg;</b></div>
-                <div class="day-bar"><i style="left: {{ d.bar[0] }}%; width: {{ [d.bar[1] - d.bar[0], 10]|max }}%;"></i></div>
+                {% if d.moon %}
                 <div class="day-sep"></div>
                 <div class="day-foot">
-                    {% if d.rain_prob is not none %}<span class="day-rain">{{ ico("humidity", "mini") }}{{ d.rain_prob }}%</span>{% endif %}
-                    {% if d.moon %}<span class="day-moon">{{ ico(d.moon.icon, "mini-moon") }}{{ d.moon.illumination }}%</span>{% endif %}
+                    <span class="day-moon">{{ ico(d.moon.icon, "mini-moon") }}{{ d.moon.illumination }}%</span>
                 </div>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
