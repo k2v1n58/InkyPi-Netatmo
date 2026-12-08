@@ -1,9 +1,9 @@
-"""Strict Netatmo API call rate limiting and persistent cache.
+"""Netatmo API call rate limiting and persistent cache.
 
-Netatmo reduces polling call limits for developer integrations.
-The plugin enforces a strict rate limit (4 calls per rolling hour,
-including token refresh) and preserves recent responses on disk to
-continue displaying data when the cap is reached.
+Netatmo caps API usage at 100 calls/user/hour across all apps (effective March 1st, 2027).
+The plugin enforces a conservative per-plugin cap (20 calls per rolling hour,
+including token refresh) and preserves recent responses on disk to continue
+displaying data when Netatmo is unreachable or the cap is reached.
 """
 
 import json
@@ -44,7 +44,7 @@ def _write_json(path, data):
 class CallBudget:
     """At most `max_calls` calls across a rolling window of `window` seconds."""
 
-    def __init__(self, path, max_calls=4, window=3600):
+    def __init__(self, path, max_calls=20, window=3600):
         self.path = path
         self.max_calls = max_calls
         self.window = window

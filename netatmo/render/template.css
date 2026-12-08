@@ -231,22 +231,23 @@ b { font-weight: 800; }
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
     padding: 0.5rem 0.35rem 0.45rem;
 }
 .day-label { font-size: 1.45rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04rem; line-height: 1.05; }
-.day-icon { width: 4.2rem; height: 4.2rem; object-fit: contain; flex: none; }
-.day-temps { display: flex; gap: 0.55rem; align-items: baseline; font-size: 1.9rem; font-weight: 900; line-height: 1; }
+.day-icon { width: 4.2rem; height: 4.2rem; object-fit: contain; flex: none; margin-top: auto; }
+.day-temps { display: flex; gap: 0.55rem; align-items: baseline; font-size: 1.9rem; font-weight: 900; line-height: 1; margin: 0.35rem 0 auto; }
 .day-temps .hi { color: var(--hot); }
 .day-temps .lo { color: var(--cold); }
 
-.day-sep { width: 84%; height: 0.1rem; background: var(--div); }
+.day-sep { width: 84%; height: 0.1rem; background: var(--div); margin-bottom: 0.45rem; flex: none; }
 
 .day-foot {
     display: flex;
     justify-content: center;
     align-items: center;
     width: 90%;
+    height: 1.95rem;
+    flex: none;
     font-size: 1.25rem;
     font-weight: 800;
     line-height: 1.1;
@@ -269,7 +270,6 @@ b { font-weight: 800; }
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
     padding: 0.5rem 0.45rem 0.45rem;
 }
 .rcard-name {
@@ -293,7 +293,6 @@ b { font-weight: 800; }
     line-height: 1;
     white-space: nowrap;
 }
-.rcard .day-sep { margin-bottom: 0.65rem; }
 .rcard-temp i {
     font-style: normal;
     font-size: 2.7rem;
@@ -307,6 +306,8 @@ b { font-weight: 800; }
     align-items: center;
     gap: 1.6rem;
     width: 94%;
+    height: 1.95rem;
+    flex: none;
     font-size: 1.45rem;
     font-weight: 800;
     line-height: 1.1;

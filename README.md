@@ -34,7 +34,7 @@ Or manually: copy the [`netatmo`](netatmo) folder into `InkyPi/src/plugins/` and
 
 | API | Used for | Key | Cost / limits |
 |---|---|---|---|
-| [Netatmo Connect – Weather](https://dev.netatmo.com/apidocumentation/weather) | Your station's readings, history and location | Yes (OAuth2, see below) | Free for personal use. **The plugin never makes more than 4 Netatmo calls per hour** (token renewal included), ahead of the lower polling limits Netatmo announced for March 2027. |
+| [Netatmo Connect – Weather](https://dev.netatmo.com/apidocumentation/weather) | Your station's readings, history and location | Yes (OAuth2, see below) | Free for personal use. **The plugin caps itself at 20 Netatmo calls per hour** (~8 calls/h in normal use), staying well within Netatmo's 100 calls/user/hour limit (effective March 1st, 2027) and leaving room for other integrations. |
 | [Open-Meteo Forecast](https://open-meteo.com/en/docs) | 4-day & hourly forecast, sunrise/sunset, visibility, and automatic fallback for hidden/absent Netatmo outdoor, wind, rain, or pressure sensors | No | Free for non-commercial use, 10 000 calls/day. |
 | [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) | UV index and European AQI (optional, non-blocking) | No | Same as above. |
 
@@ -53,12 +53,12 @@ Or manually: copy the [`netatmo`](netatmo) folder into `InkyPi/src/plugins/` and
 
 ### API usage
 
-Netatmo stations upload new readings about every 10 minutes, and Netatmo is lowering polling rate limits from March 1st, 2027. The plugin therefore caps itself at **4 calls per rolling hour**, whatever your refresh interval or how often you press *Update now*:
+Netatmo stations upload new readings about every 10 minutes, and Netatmo's account-wide rate limit moves from 500 to **100 calls/user/hour** on March 1st, 2027. The plugin therefore uses about **8 calls/hour** in normal operation and caps itself at **20 calls per rolling hour** (leaving ample quota for Home Assistant or other apps sharing your Netatmo account):
 
-- station data at most every 22 minutes (between two calls the last answer is reused, so readings can be up to ~22 minutes old);
-- temperature history re-synced every 6 hours, and filled in between with the readings the plugin already receives;
-- measured rain history every 3 hours; token renewal every 3 hours;
-- on HTTP 429 or when the cap is reached, the last data is shown (an "offline" badge appears only if it is older than 45 minutes).
+- station data at most every 10 minutes (matching Netatmo's sensor upload cadence);
+- temperature history re-synced every 2 hours, and filled in between with the live station readings;
+- measured rain history every 1 hour; token renewal every 3 hours;
+- on HTTP 429 or when the cap is reached, the last data is shown (an "offline" badge appears only if it is older than 30 minutes).
 
 ## Settings
 

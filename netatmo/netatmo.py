@@ -24,15 +24,16 @@ from .netatmo_api import NetatmoBudgetError, NetatmoClient, NetatmoError
 
 logger = logging.getLogger(__name__)
 
-# --- Netatmo API calls: maximum 4 per hour (including token refresh).
-# Target schedule: station ~2.7/h (every 22 min), token ~1 every 3 h, rain 1 every 3 h,
-# temperature history catch-up 1 every 6 h. The hard cap is guaranteed by
-# CallBudget; these intervals simply prevent hitting it.
-MAX_CALLS_PER_HOUR = 4
-STATION_INTERVAL = 22 * 60        # ~2.7 calls/h; station only sends new readings every 10 min
-TEMP_HISTORY_INTERVAL = 6 * 3600  # in-between, history is supplemented by live station readings
-RAIN_HISTORY_INTERVAL = 3 * 3600
-STALE_BANNER_AGE = 45 * 60        # "offline" banner shown beyond this age
+# --- Netatmo API calls: maximum 20 per rolling hour (including token refresh).
+# Netatmo's account-wide rate limit moves to 100 calls/user/hour on March 1st, 2027.
+# Target schedule: station every 10 min (~6/h, matching Netatmo's upload cadence),
+# rain history every 1 h, temperature history every 2 h, token every 3 h (~8 calls/h
+# steady-state), leaving plenty of headroom for other integrations on the same account.
+MAX_CALLS_PER_HOUR = 20
+STATION_INTERVAL = 10 * 60        # matches Netatmo's ~10 min sensor upload interval
+TEMP_HISTORY_INTERVAL = 2 * 3600  # in-between, history is supplemented by live station readings
+RAIN_HISTORY_INTERVAL = 1 * 3600
+STALE_BANNER_AGE = 30 * 60        # "offline" banner shown beyond this age
 STALE_MAX_AGE = 3 * 3600          # beyond this, no more cached data: raise error
 FORECAST_DAYS = 4                 # Upcoming forecast days shown beside indoor sensors
 
@@ -104,11 +105,11 @@ class Netatmo(BasePlugin):
     # ------------------------------------------------------------- Data fetching
 
     def _fetch_station(self, device_config, station_name):
-        """Station data: at most one request every 22 minutes.
+        """Station data: at most one request every 10 minutes.
 
         Returns (device, is_stale). Between two requests, or if Netatmo is
         unreachable / call budget reached, the last cached response is reused;
-        it is only marked 'offline' after 45 minutes.
+        it is only marked 'offline' after 30 minutes.
         """
         key = f"station:{station_name.strip().lower()}"
         age = self._cache.age(key)
@@ -160,7 +161,7 @@ class Netatmo(BasePlugin):
         return [tuple(p) for p in entry["value"]] if entry else []
 
     def _temperature_history(self, device_config, device, module):
-        """24h history: Netatmo records (refreshed every 6h) + live local readings."""
+        """24h history: Netatmo records (refreshed every 2h) + live local readings."""
         fetched = self._history(
             f"temp_hist:{module.get('_id')}", TEMP_HISTORY_INTERVAL,
             lambda: self._client.get_temperature_history(device_config, device.get("_id"), module.get("_id")))
