@@ -92,6 +92,21 @@
         {% endif %}
 
         {% if indoor %}
+        {% if indoor|length <= 2 %}
+        <div class="rooms-cards n{{ indoor|length }}">
+            {% for s in indoor %}
+            <div class="card rcard">
+                <div class="rcard-name">{{ s.name }}</div>
+                <div class="rcard-temp">{{ s.temp }}&deg;{% if s.trend %}<i class="t-{{ s.trend_dir }}">{{ s.trend }}</i>{% endif %}</div>
+                <div class="day-sep"></div>
+                <div class="rcard-meta">
+                    <span class="r-co2 co2-{{ s.co2_status }}"><i></i>{{ s.co2 }}<small>ppm</small></span>
+                    <span class="rcard-hum">{{ ico("humidity", "mini") }}{{ s.humidity }}<small>%</small></span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
         <div class="card rooms n{{ indoor|length }}">
             {% for s in indoor %}
             <div class="room">
@@ -102,6 +117,7 @@
             </div>
             {% endfor %}
         </div>
+        {% endif %}
         {% endif %}
     </section>
     {% endif %}

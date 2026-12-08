@@ -256,7 +256,76 @@ b { font-weight: 800; }
 .mini { width: 1.45rem; height: 1.45rem; object-fit: contain; }
 .mini-moon { width: 1.85rem; height: 1.85rem; object-fit: contain; }
 
-/* Right Panel: Available Netatmo Indoor Sensors (Name, Temp, CO2, Humidity) */
+/* Right Panel: 1 or 2 Netatmo Indoor Sensors (forecast-style card / 2 columns) */
+.rooms-cards {
+    flex: 1 1 44%;
+    display: flex;
+    gap: 0.45rem;
+    min-width: 0;
+}
+.rcard {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.45rem 0.45rem;
+}
+.rcard-name {
+    font-size: 1.5rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04rem;
+    line-height: 1.05;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rcard-temp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: auto 0;
+    font-size: 3.8rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+}
+.rcard .day-sep { margin-bottom: 0.65rem; }
+.rcard-temp i {
+    font-style: normal;
+    font-size: 2.7rem;
+    font-weight: 900;
+    margin-left: 0.2rem;
+    -webkit-text-stroke: 0.07rem currentColor;
+}
+.rcard-meta {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.6rem;
+    width: 94%;
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+.rcard-meta small { font-size: 1.08rem; font-weight: 800; margin-left: 0.1rem; }
+.rcard-hum { display: inline-flex; align-items: center; gap: 0.18rem; color: var(--cold); }
+
+/* 2-column compact sizing */
+.rooms-cards.n2 .rcard { padding: 0.5rem 0.3rem 0.45rem; }
+.rooms-cards.n2 .rcard-name { font-size: 1.38rem; }
+.rooms-cards.n2 .rcard-temp { font-size: 2.8rem; }
+.rooms-cards.n2 .rcard-temp i { font-size: 2.0rem; margin-left: 0.12rem; -webkit-text-stroke: 0.06rem currentColor; }
+.rooms-cards.n2 .rcard-meta { gap: 0.55rem; font-size: 1.22rem; }
+.rooms-cards.n2 .rcard-meta small { font-size: 0.98rem; }
+.rooms-cards.n2 .r-co2 i { width: 0.8rem; height: 0.8rem; margin-right: 0.2rem; }
+.rooms-cards.n2 .co2-poor { padding: 0.04rem 0.35rem; }
+
+/* Right Panel: 3 or 4 Netatmo Indoor Sensors (compact rows) */
 .rooms {
     flex: 1 1 44%;
     display: flex;
@@ -333,6 +402,7 @@ b { font-weight: 800; }
     .fg-icons img.minor, .fg-hours span.minor, .fg-hours span.near { display: none; }
     .bottom { flex-direction: column; gap: 0.7rem; flex: 1 1 auto; }
     .forecast { flex: none; min-height: 15rem; }
+    .rooms-cards { flex: none; min-height: 13.5rem; }
     .rooms { flex: 1 1 auto; padding: 0.45rem 0.85rem; }
     .day-icon { width: 4.2rem; height: 4.2rem; }
     .room { padding: 0.35rem 0; font-size: 1.5rem; }

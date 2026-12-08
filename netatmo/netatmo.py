@@ -361,7 +361,7 @@ class Netatmo(BasePlugin):
                     h.conv_temp((outdoor_module.get("dashboard_data") or {}).get("Temperature"), units),
                 )
             elif hourly:
-                past = [(e["ts"], e["temp"]) for e in hourly if e["temp"] is not None and now_ts - 86400 <= e["ts"] <= now_ts]
+                past = [(e["ts"], e["temp"]) for e in hourly if e["temp"] is not None and now_ts - 26 * 3600 <= e["ts"] <= now_ts]
                 om_now_t = h.to_float(om_cur.get("temperature_2m"))
                 if om_now_t is not None:
                     past = h.merge_current_reading(past, now_ts, om_now_t)
@@ -388,7 +388,7 @@ class Netatmo(BasePlugin):
                 show_icons=show_icons,
             )
 
-        # ---- 3-day forecast (from tomorrow; today is shown in the hero) + local moon
+        # ---- 4-day forecast (from tomorrow; today is shown in the hero) + local moon
         days = []
         if show_forecast and forecast:
             daily_times = ((om or {}).get("daily") or {}).get("time") or []
