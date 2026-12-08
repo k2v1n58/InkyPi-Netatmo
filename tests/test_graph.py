@@ -72,6 +72,28 @@ def test_nothing_to_plot():
     assert build_graph([], [], NOW, timezone.utc) is None
 
 
+def test_zero_reference_and_negative_fill():
+    past_pos = [(NOW - 3600 * i, 12.0 + i % 3) for i in range(6, 0, -1)] + [(NOW, 14.0)]
+    future_pos = [(NOW + 3600 * i, 15.0 + i % 2) for i in range(1, 7)]
+    g_pos = build_graph(past_pos, future_pos, NOW, timezone.utc)
+    assert g_pos["zero_y"] is None
+    assert 'clip-pos' not in g_pos["svg"]
+    assert 'url(#tg-past)' in g_pos["svg"] and 'url(#tg-past-neg)' not in g_pos["svg"]
+
+    past_neg = [(NOW - 3600 * i, -6.0 + i % 3) for i in range(6, 0, -1)] + [(NOW, -4.0)]
+    future_neg = [(NOW + 3600 * i, -5.0 + i % 2) for i in range(1, 7)]
+    g_neg = build_graph(past_neg, future_neg, NOW, timezone.utc)
+    assert g_neg["zero_y"] is None
+    assert 'url(#tg-past-neg)' in g_neg["svg"] and 'url(#tg-future-neg)' in g_neg["svg"]
+
+    past_cross = [(NOW - 3600 * i, -3.0 + i) for i in range(6, 0, -1)] + [(NOW, 1.0)]
+    future_cross = [(NOW + 3600 * i, 2.0 - i) for i in range(1, 7)]
+    g_cross = build_graph(past_cross, future_cross, NOW, timezone.utc)
+    assert g_cross["zero_y"] is not None and g_cross["zero_label"] == "0°"
+    assert 'clip-pos' in g_cross["svg"] and 'clip-neg' in g_cross["svg"]
+    assert 'url(#tg-past)' in g_cross["svg"] and 'url(#tg-past-neg)' in g_cross["svg"]
+
+
 def test_hourly_series_and_current_values():
     data = {
         "utc_offset_seconds": 0,

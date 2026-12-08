@@ -71,7 +71,7 @@ def _fmt_temp(v):
 
 def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_future=None,
                 rain_fmt=None, hour_fmt="%H:00", days_abbr=None, now_label="Now",
-                span_hours=24, icon_step=3, show_icons=True):
+                span_hours=24, icon_step=3, show_icons=True, zero=0.0):
     """Builds graph data for template.html, or returns None if nothing to plot.
 
     past / future: sorted [(ts, temp)] in display units; `past` ends with the live
@@ -80,6 +80,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     rain_past / rain_future: [(ts, mm)] rain measurements and forecasts.
     rain_fmt: callable mm -> formatted string in display units.
     icon_step: place weather icons every N hours (2, 3, 4, 6, 12).
+    zero: freezing/zero reference value in display units (0.0 for °C, 32.0 for °F).
     """
     span = span_hours * 3600
     start, end = now_ts - span, now_ts + span
@@ -131,24 +132,47 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     def pct(val, total):
         return round(val / total * 100, 2)
 
+    # Positive vs negative fill orientation around `zero`:
+    # - All positive (tmin >= zero): fill hangs below the curve down to the baseline (H).
+    # - All negative (tmax <= zero): fill hangs above the curve up to the top (0).
+    # - Crossing zero (tmin < zero < tmax): fill meets the horizontal zero line (below
+    #   the curve for positive values, above the curve for negative values).
+    crosses_zero = tmin < zero < tmax
+    all_negative = tmax <= zero
+    y_zero = y_of(zero) if crosses_zero else (0.0 if all_negative else float(H))
+    pos_y2 = y_zero if crosses_zero else float(H)
+    neg_y1 = y_zero if crosses_zero else 0.0
+
     # Gradients inspired by InkyPi's built-in weather plugin (warm yellow under measured,
-    # soft blue under forecast, blue fade on rain bars)
-    parts = [
-        f'<defs>'
-        f'<linearGradient id="tg-past" x1="0" y1="0" x2="0" y2="1">'
+    # soft blue under forecast, blue fade on rain bars; vertically inverted below zero).
+    defs = [
+        f'<linearGradient id="tg-past" gradientUnits="userSpaceOnUse" x1="0" y1="{TEMP_TOP}" x2="0" y2="{pos_y2:.1f}">'
         f'<stop offset="0" stop-color="{COLOR_PAST_FILL}" stop-opacity="0.72"/>'
-        f'<stop offset="1" stop-color="{COLOR_PAST_FILL}" stop-opacity="0.02"/>'
-        f'</linearGradient>'
-        f'<linearGradient id="tg-future" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{COLOR_FUTURE}" stop-opacity="0.32"/>'
-        f'<stop offset="1" stop-color="{COLOR_FUTURE}" stop-opacity="0.02"/>'
-        f'</linearGradient>'
+        f'<stop offset="1" stop-color="{COLOR_PAST_FILL}" stop-opacity="0"/>'
+        f'</linearGradient>',
+        f'<linearGradient id="tg-future" gradientUnits="userSpaceOnUse" x1="0" y1="{TEMP_TOP}" x2="0" y2="{pos_y2:.1f}">'
+        f'<stop offset="0" stop-color="{COLOR_FUTURE}" stop-opacity="0.34"/>'
+        f'<stop offset="1" stop-color="{COLOR_FUTURE}" stop-opacity="0"/>'
+        f'</linearGradient>',
+        f'<linearGradient id="tg-past-neg" gradientUnits="userSpaceOnUse" x1="0" y1="{neg_y1:.1f}" x2="0" y2="{TEMP_BOTTOM}">'
+        f'<stop offset="0" stop-color="{COLOR_PAST_FILL}" stop-opacity="0"/>'
+        f'<stop offset="1" stop-color="{COLOR_PAST_FILL}" stop-opacity="0.72"/>'
+        f'</linearGradient>',
+        f'<linearGradient id="tg-future-neg" gradientUnits="userSpaceOnUse" x1="0" y1="{neg_y1:.1f}" x2="0" y2="{TEMP_BOTTOM}">'
+        f'<stop offset="0" stop-color="{COLOR_FUTURE}" stop-opacity="0"/>'
+        f'<stop offset="1" stop-color="{COLOR_FUTURE}" stop-opacity="0.34"/>'
+        f'</linearGradient>',
         f'<linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">'
         f'<stop offset="0" stop-color="{COLOR_RAIN}" stop-opacity="0.92"/>'
         f'<stop offset="1" stop-color="{COLOR_RAIN}" stop-opacity="0.25"/>'
-        f'</linearGradient>'
-        f'</defs>'
+        f'</linearGradient>',
     ]
+    if crosses_zero:
+        defs.append(
+            f'<clipPath id="clip-pos"><rect x="0" y="0" width="{W}" height="{y_zero:.1f}"/></clipPath>'
+            f'<clipPath id="clip-neg"><rect x="0" y="{y_zero:.1f}" width="{W}" height="{H - y_zero:.1f}"/></clipPath>'
+        )
+    parts = [f'<defs>{"".join(defs)}</defs>']
 
     # ---- Temperature area fills (drawn behind rain bars & curves)
     past_pts = [(x_of(t), y_of(v)) for t, v in past]
@@ -156,15 +180,24 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     past_path = _smooth_path(past_pts) if len(past_pts) >= 2 else ""
     future_path = _smooth_path(future_pts) if len(future_pts) >= 2 else ""
 
-    if past_path:
+    for path, pts, grad_pos, grad_neg in (
+        (past_path, past_pts, "tg-past", "tg-past-neg"),
+        (future_path, future_pts, "tg-future", "tg-future-neg"),
+    ):
+        if not path:
+            continue
+        area = f'{path} L {pts[-1][0]:.1f},{y_zero:.1f} L {pts[0][0]:.1f},{y_zero:.1f} Z'
+        if crosses_zero:
+            parts.append(f'<path d="{area}" fill="url(#{grad_pos})" clip-path="url(#clip-pos)" stroke="none"/>')
+            parts.append(f'<path d="{area}" fill="url(#{grad_neg})" clip-path="url(#clip-neg)" stroke="none"/>')
+        else:
+            grad = grad_neg if all_negative else grad_pos
+            parts.append(f'<path d="{area}" fill="url(#{grad})" stroke="none"/>')
+
+    if crosses_zero:
         parts.append(
-            f'<path d="{past_path} L {past_pts[-1][0]:.1f},{H} L {past_pts[0][0]:.1f},{H} Z" '
-            f'fill="url(#tg-past)" stroke="none"/>'
-        )
-    if future_path:
-        parts.append(
-            f'<path d="{future_path} L {future_pts[-1][0]:.1f},{H} L {future_pts[0][0]:.1f},{H} Z" '
-            f'fill="url(#tg-future)" stroke="none"/>'
+            f'<line x1="0" y1="{y_zero:.1f}" x2="{W}" y2="{y_zero:.1f}" '
+            f'stroke="#333" stroke-width="1.2" stroke-dasharray="4,4" vector-effect="non-scaling-stroke"/>'
         )
 
     # ---- Rain bars (measured on the left, forecast on the right)
@@ -311,6 +344,8 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
         "hours": hours,
         "icons": icons,
         "rain_labels": rain_labels,
+        "zero_y": pct(y_zero, H) if crosses_zero else None,
+        "zero_label": _fmt_temp(zero) if crosses_zero else None,
         "has_past": len(past) >= 2,
         "has_future": len(future) >= 2,
     }

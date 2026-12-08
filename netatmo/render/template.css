@@ -159,6 +159,17 @@ b { font-weight: 800; }
 }
 .fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.15rem solid var(--ink); }
 .fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.zero-lbl {
+    position: absolute;
+    left: 0.25rem;
+    transform: translateY(-50%);
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: var(--ink-2);
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
+}
 
 .mk { position: absolute; transform: translate(-50%, -50%); line-height: 1; }
 .mk i { display: none; }

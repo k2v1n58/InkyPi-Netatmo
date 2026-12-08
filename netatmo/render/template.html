@@ -61,6 +61,7 @@
     <section class="graph">
         <div class="fg-plot">
             {{ graph.svg|safe }}
+            {% if graph.zero_y is not none %}<span class="zero-lbl" style="top: {{ graph.zero_y }}%;">{{ graph.zero_label }}</span>{% endif %}
             {% for m in graph.marks %}<span class="mk mk-{{ m.kind }} pos-{{ m.pos }}{% if m.x > 50 %} fut{% endif %}" style="left: {{ m.x }}%; top: {{ m.y }}%;"><i></i><b>{{ m.label }}</b></span>{% endfor %}
             {% for r in graph.rain_labels %}<span class="rl" style="left: {{ r.x }}%; bottom: {{ r.bottom }}%;">{{ r.label }}</span>{% endfor %}
         </div>

@@ -381,6 +381,7 @@ class Netatmo(BasePlugin):
                 now_label=t.get("now", "Now"),
                 icon_step=icon_step,
                 show_icons=show_icons,
+                zero=32.0 if units == "imperial" else 0.0,
             )
 
         # ---- 4-day forecast (from tomorrow; today is shown in the hero) + local moon
