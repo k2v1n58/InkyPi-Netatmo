@@ -271,7 +271,7 @@ def fetch_open_meteo(lat, lon, units="metric", timeout=10):
         "current": ("temperature_2m,apparent_temperature,relative_humidity_2m,"
                     "surface_pressure,weather_code,is_day,"
                     "wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation"),
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset",
         "hourly": "temperature_2m,precipitation,weather_code,is_day,visibility",
         "timezone": "auto",
         "forecast_days": 5,
@@ -289,12 +289,10 @@ def fetch_open_meteo(lat, lon, units="metric", timeout=10):
         return None
 
 
-def parse_forecast(data, days_abbr, weather_codes, today_label="Today", bar_days=4):
+def parse_forecast(data, days_abbr, weather_codes, today_label="Today"):
     """Transforms Open-Meteo JSON into forecast day structures.
 
     Temperatures remain in the units requested from the API.
-    Includes relative temperature range bars `(left_pct, right_pct)` across
-    the upcoming `bar_days` forecast days.
     Returns (days_list, current_icon_or_None).
     """
     daily = (data or {}).get("daily") or {}
@@ -302,7 +300,6 @@ def parse_forecast(data, days_abbr, weather_codes, today_label="Today", bar_days
     codes = daily.get("weather_code") or []
     maxs = daily.get("temperature_2m_max") or []
     mins = daily.get("temperature_2m_min") or []
-    probs = daily.get("precipitation_probability_max") or []
 
     def at(seq, i):
         return seq[i] if i < len(seq) else None
@@ -320,7 +317,6 @@ def parse_forecast(data, days_abbr, weather_codes, today_label="Today", bar_days
                 label = date_str
         code = at(codes, i)
         code_str = str(int(code)) if to_float(code) is not None else "0"
-        prob = to_float(at(probs, i))
         lo_raw = to_float(at(mins, i))
         hi_raw = to_float(at(maxs, i))
         days.append({
@@ -331,23 +327,7 @@ def parse_forecast(data, days_abbr, weather_codes, today_label="Today", bar_days
             "temp_max_raw": hi_raw,
             "temp_min": fmt_int(lo_raw),
             "temp_max": fmt_int(hi_raw),
-            "rain_prob": int(round(prob)) if prob is not None else None,
-            "bar": (0, 100),
         })
-
-    # Compute relative temperature range bars over the displayed upcoming forecast days
-    upcoming = days[1:1 + bar_days] if len(days) > 1 else days
-    span = [d for d in upcoming if d["temp_min_raw"] is not None and d["temp_max_raw"] is not None]
-    if span:
-        lo_all = min(d["temp_min_raw"] for d in span)
-        hi_all = max(d["temp_max_raw"] for d in span)
-        rng = max(hi_all - lo_all, 1.0)
-        for d in days:
-            if d["temp_min_raw"] is not None and d["temp_max_raw"] is not None:
-                d["bar"] = (
-                    max(0, min(100, round((d["temp_min_raw"] - lo_all) / rng * 100))),
-                    max(0, min(100, round((d["temp_max_raw"] - lo_all) / rng * 100))),
-                )
 
     current = (data or {}).get("current") or {}
     code = current.get("weather_code")

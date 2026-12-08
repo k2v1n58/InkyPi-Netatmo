@@ -14,7 +14,7 @@
 - **Metric tiles (4×2 grid)**: sunrise, sunset, wind (speed, gusts, direction), rain (24h cumulative + 1h rate), humidity & calculated dew point, barometric pressure with trend, plus Open-Meteo UV index and European Air Quality Index with semantic color coding. Any disabled or missing Netatmo outdoor/wind/rain/pressure module automatically falls back to Open-Meteo.
 - **−24h / +24h graph**: measured Netatmo outdoor temperature & rain gauge history on the left, Open-Meteo hourly forecast & rain on the right, 3-hourly clock ticks, and configurable weather icons (every 2, 3, 4, 6, or 12 hours).
 - **4-day forecast (Open-Meteo + local moon)**: crisp framed day cards with weather icon, colored min/max temperatures, and locally computed moon phase (Jean Meeus algorithm).
-- **Indoor sensors (Netatmo)**: main station + up to 3 extra indoor modules on the right showing temperature with trend, humidity, and color-coded CO₂ level (green / orange / red badge).
+- **Indoor sensors (Netatmo)**: main station + up to 3 extra indoor modules showing temperature with trend, humidity, and color-coded CO₂ level (green / orange / red badge). Uses side-by-side column cards for 1–2 sensors (or for all 1–4 sensors when the forecast is hidden) and compact rows for 3–4 sensors beside the forecast.
 - **Location from your station**: latitude/longitude are read from Netatmo automatically; you can override them manually.
 - **Units**: automatic (follows your Netatmo account), metric, or imperial.
 - **5 languages** (English, Français, Español, Italiano, Deutsch), any resolution, landscape and portrait.
@@ -35,7 +35,7 @@ Or manually: copy the [`netatmo`](netatmo) folder into `InkyPi/src/plugins/` and
 | API | Used for | Key | Cost / limits |
 |---|---|---|---|
 | [Netatmo Connect – Weather](https://dev.netatmo.com/apidocumentation/weather) | Your station's readings, history and location | Yes (OAuth2, see below) | Free for personal use. **The plugin never makes more than 4 Netatmo calls per hour** (token renewal included), ahead of the lower polling limits Netatmo announced for March 2027. |
-| [Open-Meteo Forecast](https://open-meteo.com/en/docs) | 4-day & hourly forecast, sunrise/sunset, day/night bar, visibility | No | Free for non-commercial use, 10 000 calls/day. |
+| [Open-Meteo Forecast](https://open-meteo.com/en/docs) | 4-day & hourly forecast, sunrise/sunset, visibility, and automatic fallback for hidden/absent Netatmo outdoor, wind, rain, or pressure sensors | No | Free for non-commercial use, 10 000 calls/day. |
 | [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) | UV index and European AQI (optional, non-blocking) | No | Same as above. |
 
 ### Getting your Netatmo credentials
@@ -68,8 +68,8 @@ Netatmo stations upload new readings about every 10 minutes, and Netatmo is lowe
 | Latitude / Longitude | Optional. Empty = location of your Netatmo station. Fill both to override. Used for forecast and moon orientation. |
 | Display | Refresh time, 4-day forecast, temperature graph (−24h / +24h), moon phase. |
 | Netatmo modules | Show/hide outdoor, wind, rain, main indoor, and 3 extra indoor modules. |
-| Station name | Only needed if your account has several stations (first one is used otherwise). |
-| Custom module names | Rename any module (defaults to the names set in the Netatmo app). |
+| Station name | Optional display title (also selects the matching station if your account has several). |
+| Custom module names | Rename any indoor module (defaults to the names set in the Netatmo app). |
 
 Without GPS coordinates and without station location, the forecast and moon phase are simply hidden.
 

@@ -240,50 +240,48 @@ class Netatmo(BasePlugin):
                 om_cur = om.get("current") or {}
                 forecast, current_icon = h.parse_forecast(
                     om, tr.get("days_abbr", []), tr.get("weather_codes", {}),
-                    t.get("today", "Today"), bar_days=FORECAST_DAYS)
+                    t.get("today", "Today"))
                 future_pts, future_precip = h.upcoming_hourly(om, hours=26)
                 hourly = h.hourly_series(om)
 
         outdoor_module = self._first_module(modules, "NAModule1")
         wind_module = self._first_module(modules, "NAModule2")
         rain_module = self._first_module(modules, "NAModule3")
+        outdoor_dash = (outdoor_module or {}).get("dashboard_data") or {}
+        wind_dash = (wind_module or {}).get("dashboard_data") or {}
+        rain_dash = (rain_module or {}).get("dashboard_data") or {}
 
-        # ---- Wind: Netatmo wind gauge if enabled & present, else Open-Meteo current wind
+        # ---- Wind: Netatmo wind gauge if enabled & reporting, else Open-Meteo current wind
         wind_kmh = None
         wind = None
-        if use_netatmo_wind and wind_module:
-            wdash = wind_module.get("dashboard_data") or {}
-            wind_kmh = h.to_float(wdash.get("WindStrength"))
+        if use_netatmo_wind and wind_dash.get("WindStrength") is not None:
+            wind_kmh = h.to_float(wind_dash.get("WindStrength"))
             wind = {
-                "name": self._name(settings, "name_wind", wind_module, t.get("wind", "Wind")),
                 "speed": h.fmt_int(h.conv_wind(wind_kmh, units)),
-                "gust": h.fmt_int(h.conv_wind(wdash.get("GustStrength"), units)),
-                "dir": h.get_cardinal(wdash.get("WindAngle"), tr.get("cardinals", [])),
+                "gust": h.fmt_int(h.conv_wind(wind_dash.get("GustStrength"), units)),
+                "dir": h.get_cardinal(wind_dash.get("WindAngle"), tr.get("cardinals", [])),
             }
         elif om_cur.get("wind_speed_10m") is not None:
             wind_kmh = h.to_float(om_cur.get("wind_speed_10m"))
             wind = {
-                "name": t.get("wind", "Wind"),
                 "speed": h.fmt_int(h.conv_wind(wind_kmh, units)),
                 "gust": h.fmt_int(h.conv_wind(om_cur.get("wind_gusts_10m"), units)),
                 "dir": h.get_cardinal(om_cur.get("wind_direction_10m"), tr.get("cardinals", [])),
             }
 
-        # ---- Outdoor: Netatmo outdoor module if enabled & present, else Open-Meteo current
+        # ---- Outdoor: Netatmo outdoor module if enabled & reporting, else Open-Meteo current
         outdoor = None
-        if use_netatmo_outdoor and outdoor_module:
-            dash = outdoor_module.get("dashboard_data") or {}
-            temp, hum = dash.get("Temperature"), dash.get("Humidity")
+        if use_netatmo_outdoor and outdoor_dash.get("Temperature") is not None:
+            temp, hum = outdoor_dash.get("Temperature"), outdoor_dash.get("Humidity")
             dew = h.calculate_dew_point(temp, hum)
             # Use Netatmo wind if available, otherwise Open-Meteo wind speed for accurate wind chill
             effective_wind = wind_kmh if wind_kmh is not None else h.to_float(om_cur.get("wind_speed_10m"))
             outdoor = {
-                "name": self._name(settings, "name_outdoor", outdoor_module, t.get("outdoor", "Outdoor")),
                 "temp": h.fmt_float(h.conv_temp(temp, units)),
-                "trend": TREND.get(dash.get("temp_trend"), ""),
-                "trend_dir": dash.get("temp_trend") or "stable",
-                "min": h.fmt_float(h.conv_temp(dash.get("min_temp"), units)),
-                "max": h.fmt_float(h.conv_temp(dash.get("max_temp"), units)),
+                "trend": TREND.get(outdoor_dash.get("temp_trend"), ""),
+                "trend_dir": outdoor_dash.get("temp_trend") or "stable",
+                "min": h.fmt_float(h.conv_temp(outdoor_dash.get("min_temp"), units)),
+                "max": h.fmt_float(h.conv_temp(outdoor_dash.get("max_temp"), units)),
                 "humidity": h.fmt_int(hum),
                 "dew_point": h.fmt_float(h.conv_temp(dew, units)),
                 "icon": current_icon or (forecast[0]["icon"] if forecast else None),
@@ -297,7 +295,6 @@ class Netatmo(BasePlugin):
             dew_c = h.calculate_dew_point(temp_c, om_hum)
             today_fc = forecast[0] if forecast else {}
             outdoor = {
-                "name": t.get("outdoor", "Outdoor"),
                 "temp": h.fmt_float(om_temp),
                 "trend": "",
                 "trend_dir": "stable",
@@ -310,7 +307,7 @@ class Netatmo(BasePlugin):
                 "condition": today_fc.get("weather", ""),
             }
 
-        # ---- Pressure: Netatmo main station if enabled & present, else Open-Meteo surface pressure
+        # ---- Pressure: Netatmo main station if enabled & reporting, else Open-Meteo surface pressure
         pressure = None
         if flag("show_main_indoor") and main_dash.get("Pressure") is not None:
             pressure = {
@@ -325,23 +322,20 @@ class Netatmo(BasePlugin):
                 "trend_dir": "stable",
             }
 
-        # ---- Rain: Netatmo rain gauge if enabled & present, else Open-Meteo precipitation
+        # ---- Rain: Netatmo rain gauge if enabled & reporting, else Open-Meteo precipitation
         rain = None
-        if use_netatmo_rain and rain_module:
-            dash = rain_module.get("dashboard_data") or {}
-            rain_1h = dash.get("sum_rain_1")
+        if use_netatmo_rain and rain_dash:
+            rain_1h = rain_dash.get("sum_rain_1")
             if rain_1h is None:
-                rain_1h = dash.get("Rain")
+                rain_1h = rain_dash.get("Rain")
             rain = {
-                "name": self._name(settings, "name_rain", rain_module, t.get("rain", "Rain")),
                 "rain_1h": h.fmt_rain(rain_1h, units),
-                "rain_24h": h.fmt_rain(dash.get("sum_rain_24"), units),
+                "rain_24h": h.fmt_rain(rain_dash.get("sum_rain_24"), units),
             }
         elif om:
             past_24h_mm = sum(e["precip"] for e in hourly if e["precip"] and now_ts - 86400 <= e["ts"] <= now_ts)
             cur_mm = h.to_float(om_cur.get("precipitation")) or 0.0
             rain = {
-                "name": t.get("rain", "Rain"),
                 "rain_1h": h.fmt_rain(cur_mm, units),
                 "rain_24h": h.fmt_rain(past_24h_mm, units),
             }
@@ -353,12 +347,12 @@ class Netatmo(BasePlugin):
         graph = None
         if show_graph:
             past = []
-            if use_netatmo_outdoor and outdoor_module:
+            if use_netatmo_outdoor and outdoor_dash.get("Temperature") is not None:
                 raw = self._temperature_history(device_config, device, outdoor_module)
                 past = h.merge_current_reading(
                     [(ts, h.conv_temp(v, units)) for ts, v in raw],
                     now_ts,
-                    h.conv_temp((outdoor_module.get("dashboard_data") or {}).get("Temperature"), units),
+                    h.conv_temp(outdoor_dash.get("Temperature"), units),
                 )
             elif hourly:
                 past = [(e["ts"], e["temp"]) for e in hourly if e["temp"] is not None and now_ts - 26 * 3600 <= e["ts"] <= now_ts]
@@ -367,7 +361,7 @@ class Netatmo(BasePlugin):
                     past = h.merge_current_reading(past, now_ts, om_now_t)
 
             rain_future = list(future_precip)
-            if use_netatmo_rain and rain_module:
+            if use_netatmo_rain and rain_dash:
                 rain_past = self._rain_history(device_config, device, rain_module)
             else:
                 rain_past = [(e["ts"], e["precip"]) for e in hourly if e["precip"] and e["ts"] <= now_ts]

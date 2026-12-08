@@ -4,8 +4,7 @@ Left half (-24h -> Now): outdoor temperatures measured by the Netatmo outdoor
 module and measured rain from the Netatmo rain gauge.
 Right half (Now -> +24h): hourly temperature and precipitation forecast from
 Open-Meteo.
-The thin day/night sunshine bar along the top and the hourly weather icons
-come from Open-Meteo hourly data (past hours included).
+Hourly weather icons come from Open-Meteo hourly data (past hours included).
 
 The SVG only holds vector paths and is stretched inside its container
 (preserveAspectRatio=none); temperature labels, rain totals, icons, and clock
@@ -17,15 +16,14 @@ from datetime import datetime
 
 from .icons import weather_icon_name
 
-COLOR_PAST = "#d9480f"      # Measured (Netatmo)
-COLOR_PAST_FILL = "#fccc05" # Warm yellow fill under past curve (like InkyPi weather)
-COLOR_FUTURE = "#1c5fd4"    # Forecast (Open-Meteo)
+COLOR_PAST = "#d9480f"       # Measured (Netatmo)
+COLOR_PAST_FILL = "#fccc05"  # Warm yellow fill under past curve (like InkyPi weather)
+COLOR_FUTURE = "#1c5fd4"     # Forecast (Open-Meteo)
 COLOR_RAIN = "#1c5fd4"
 
 W, H = 760, 122
 TEMP_TOP, TEMP_BOTTOM = 26, 88
-RAIN_MAX = 30               # Tallest rain bar
-SPAN = 24 * 3600            # Seconds on each side of "Now"
+RAIN_MAX = 30                # Tallest rain bar
 
 
 def _smooth_path(points):
@@ -78,10 +76,10 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
 
     past / future: sorted [(ts, temp)] in display units; `past` ends with the live
     reading at `now_ts`.
-    hourly: helpers.hourly_series() entries for day/night bar & weather icons.
+    hourly: helpers.hourly_series() entries for weather icons.
     rain_past / rain_future: [(ts, mm)] rain measurements and forecasts.
     rain_fmt: callable mm -> formatted string in display units.
-    icon_step: place weather icons every N hours (1, 2, 3, 4, 6, 12).
+    icon_step: place weather icons every N hours (2, 3, 4, 6, 12).
     """
     span = span_hours * 3600
     start, end = now_ts - span, now_ts + span

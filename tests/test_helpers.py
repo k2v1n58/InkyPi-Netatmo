@@ -106,8 +106,8 @@ def test_parse_forecast():
     tr = load_translations("en")
     days, icon = h.parse_forecast(_open_meteo(), tr["days_abbr"], tr["weather_codes"], "Today")
     assert len(days) == 5 and days[0]["date_label"] == "Today"
-    assert days[3]["icon"] == "11d" and days[2]["rain_prob"] is None
-    assert all(0 <= d["bar"][0] <= d["bar"][1] <= 100 for d in days)
+    assert days[3]["icon"] == "11d"
+    assert days[1]["temp_min"] == "2" and days[1]["temp_max"] == "11"
     assert icon == "01n"  # clear sky at night
     assert h.parse_forecast(None, [], {})[0] == []
 

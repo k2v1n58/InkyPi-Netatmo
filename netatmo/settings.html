@@ -63,11 +63,8 @@
 </div>
 
 <details class="form-group">
-    <summary class="form-label">Custom module names (optional)</summary>
+    <summary class="form-label">Custom indoor module names (optional)</summary>
     <div class="form-group"><span>Main indoor </span><input type="text" name="name_main_indoor" class="form-input" placeholder="Living room" /></div>
-    <div class="form-group"><span>Outdoor </span><input type="text" name="name_outdoor" class="form-input" placeholder="Garden" /></div>
-    <div class="form-group"><span>Wind </span><input type="text" name="name_wind" class="form-input" placeholder="Anemometer" /></div>
-    <div class="form-group"><span>Rain </span><input type="text" name="name_rain" class="form-input" placeholder="Rain gauge" /></div>
     <div class="form-group"><span>Indoor 1 </span><input type="text" name="name_indoor_1" class="form-input" placeholder="Bedroom" /></div>
     <div class="form-group"><span>Indoor 2 </span><input type="text" name="name_indoor_2" class="form-input" placeholder="Office" /></div>
     <div class="form-group"><span>Indoor 3 </span><input type="text" name="name_indoor_3" class="form-input" placeholder="Bathroom" /></div>
@@ -105,8 +102,7 @@
     });
 
     ['language', 'units', 'latitude', 'longitude', 'station_name', 'graphIconStep',
-     'name_main_indoor', 'name_outdoor', 'name_wind', 'name_rain',
-     'name_indoor_1', 'name_indoor_2', 'name_indoor_3'].forEach(name => {
+     'name_main_indoor', 'name_indoor_1', 'name_indoor_2', 'name_indoor_3'].forEach(name => {
         const el = document.querySelector(`[name="${name}"]`);
         if (el && settings[name] !== undefined) el.value = settings[name];
     });

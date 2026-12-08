@@ -92,8 +92,8 @@
         {% endif %}
 
         {% if indoor %}
-        {% if indoor|length <= 2 %}
-        <div class="rooms-cards n{{ indoor|length }}">
+        {% if not days or indoor|length <= 2 %}
+        <div class="rooms-cards n{{ indoor|length }}{% if not days %} full{% endif %}">
             {% for s in indoor %}
             <div class="card rcard">
                 <div class="rcard-name">{{ s.name }}</div>

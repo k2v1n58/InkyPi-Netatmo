@@ -115,7 +115,7 @@ def test_station_selection_and_history(client, monkeypatch):
                         lambda *a, **k: Resp(200, {"body": {"200": [3.5], "100": [2.0], "300": [None]}}))
     assert client.get_temperature_history(None, "a", "m") == [(100, 2.0), (200, 3.5)]
     monkeypatch.setattr(client, "_get", lambda *a, **k: Resp(500))
-    assert client.get_temperature_history(None, "a") is None  # échec : l'appelant garde son cache
+    assert client.get_temperature_history(None, "a") is None  # failure: caller keeps its cache
 
     monkeypatch.setattr(client, "_get", lambda *a, **k: Resp(200, {"body": {"devices": []}}))
     with pytest.raises(api.NetatmoError, match="No Netatmo"):
