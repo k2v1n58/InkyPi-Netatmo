@@ -197,7 +197,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     if crosses_zero:
         parts.append(
             f'<line x1="0" y1="{y_zero:.1f}" x2="{W}" y2="{y_zero:.1f}" '
-            f'stroke="#333" stroke-width="1.0" stroke-dasharray="4,4" vector-effect="non-scaling-stroke"/>'
+            f'stroke="#333" stroke-width="0.8" stroke-dasharray="4,4" vector-effect="non-scaling-stroke"/>'
         )
 
     # ---- Rain bars (measured on the left, forecast on the right)
@@ -217,7 +217,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                 f'<rect x="{rx:.1f}" y="{ry:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" '
                 f'rx="2" fill="url(#rg)"/>'
                 f'<line x1="{rx:.1f}" y1="{ry:.1f}" x2="{rx + bar_w:.1f}" y2="{ry:.1f}" '
-                f'stroke="{COLOR_RAIN}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'
+                f'stroke="{COLOR_RAIN}" stroke-width="1.0" vector-effect="non-scaling-stroke"/>'
             )
         # One total label per rainy spell, centered over its peak hour
         runs, cur = [], []
@@ -244,16 +244,16 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     stroke = 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"'
     if past_path:
         parts.append(
-            f'<path d="{past_path}" fill="none" stroke="{COLOR_PAST}" stroke-width="2.4" {stroke}/>'
+            f'<path d="{past_path}" fill="none" stroke="{COLOR_PAST}" stroke-width="1.6" {stroke}/>'
         )
     if future_path:
         parts.append(
-            f'<path d="{future_path}" fill="none" stroke="{COLOR_FUTURE}" stroke-width="2.2" '
-            f'stroke-dasharray="6,4" {stroke}/>'
+            f'<path d="{future_path}" fill="none" stroke="{COLOR_FUTURE}" stroke-width="1.5" '
+            f'stroke-dasharray="5,3.5" {stroke}/>'
         )
     nx = x_of(now_ts)
     parts.append(
-        f'<line x1="{nx:.1f}" y1="0" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.4" '
+        f'<line x1="{nx:.1f}" y1="0" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.0" '
         f'stroke-dasharray="4,3" vector-effect="non-scaling-stroke"/>'
     )
 

@@ -157,7 +157,7 @@ b { font-weight: 800; }
     flex-direction: column;
     margin: 0.45rem 1.2rem 0.3rem;
 }
-.fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.15rem solid var(--ink); }
+.fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.1rem solid var(--ink); }
 .fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .zero-lbl {
     position: absolute;
@@ -185,12 +185,12 @@ b { font-weight: 800; }
 .mk.fut b { color: var(--cold); }
 .mk-now i, .mk-max i, .mk-min i {
     display: block;
-    width: 0.72rem;
-    height: 0.72rem;
+    width: 0.6rem;
+    height: 0.6rem;
     border-radius: 50%;
     background: var(--ink);
-    border: 0.16rem solid #fff;
-    box-shadow: 0 0 0 0.12rem var(--ink);
+    border: 0.14rem solid #fff;
+    box-shadow: 0 0 0 0.1rem var(--ink);
 }
 .mk-now b { font-size: 1.45rem; font-weight: 900; color: var(--ink); }
 .mk-max b, .mk.fut.mk-max b { font-size: 1.35rem; font-weight: 900; color: var(--hot); }
