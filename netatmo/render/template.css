@@ -82,12 +82,12 @@ b { font-weight: 800; }
 /* ---------- Current Weather + 4x2 Metric Tile Cards ---------- */
 .now-row { display: flex; gap: 0.9rem; flex: none; min-height: 0; align-items: stretch; }
 .hero { flex: 0 0 auto; display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
-.hero-icon { width: 9.6rem; height: 9.6rem; margin: -0.4rem -0.2rem -0.4rem -0.3rem; object-fit: contain; flex: none; }
+.hero-icon { width: 8.8rem; height: 8.8rem; margin: -0.4rem -0.2rem -0.4rem -0.3rem; object-fit: contain; flex: none; }
 .hero-main { min-width: 0; }
 .hero-temp { display: flex; align-items: flex-start; line-height: 0.9; white-space: nowrap; }
-.hero-temp .val { font-size: 6.4rem; font-weight: 800; letter-spacing: -0.25rem; }
-.hero-temp .deg { font-size: 2.3rem; font-weight: 700; margin: 0.45rem 0 0 0.25rem; }
-.hero-temp .trend { font-size: 2.8rem; font-weight: 900; margin: 0.25rem 0 0 0.25rem; -webkit-text-stroke: 0.08rem currentColor; }
+.hero-temp .val { font-size: 5.4rem; font-weight: 800; letter-spacing: -0.2rem; }
+.hero-temp .deg { font-size: 2.05rem; font-weight: 700; margin: 0.35rem 0 0 0.2rem; }
+.hero-temp .trend { font-size: 2.45rem; font-weight: 900; margin: 0.2rem 0 0 0.2rem; -webkit-text-stroke: 0.07rem currentColor; }
 .t-up { color: var(--hot); }
 .t-down { color: var(--cold); }
 .t-stable { color: var(--ink-2); }
@@ -185,12 +185,12 @@ b { font-weight: 800; }
 .mk.fut b { color: var(--cold); }
 .mk-now i, .mk-max i, .mk-min i {
     display: block;
-    width: 0.85rem;
-    height: 0.85rem;
+    width: 0.72rem;
+    height: 0.72rem;
     border-radius: 50%;
     background: var(--ink);
-    border: 0.2rem solid #fff;
-    box-shadow: 0 0 0 0.14rem var(--ink);
+    border: 0.16rem solid #fff;
+    box-shadow: 0 0 0 0.12rem var(--ink);
 }
 .mk-now b { font-size: 1.45rem; font-weight: 900; color: var(--ink); }
 .mk-max b, .mk.fut.mk-max b { font-size: 1.35rem; font-weight: 900; color: var(--hot); }
