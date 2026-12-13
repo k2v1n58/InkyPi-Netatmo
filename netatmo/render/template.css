@@ -1,0 +1,439 @@
+@charset "utf-8";
+/* =========================================================================
+   Netatmo for InkyPi: Weather-style Fresh E-Ink layout (Spectra 6 ready).
+   Pure white background with zero grey fills (prevents e-ink dithering),
+   crisp dark rounded card borders, bold typography, and semantic colors.
+   1rem = 10px on 800x480; scales cleanly in landscape and portrait.
+   ========================================================================= */
+
+:root {
+    --u: min(100vw / 800, 100vh / 480);
+    --ink: #000;
+    --ink-2: #222;
+    --rule: #222;
+    --div: #555;
+    --warm: #d9480f;
+    --hot: #c1121f;
+    --cold: #1c5fd4;
+    --rain: #1c5fd4;
+    --good: #1f7a3d;
+    --fair: #b45309;
+    --bad: #c1121f;
+}
+@media (orientation: portrait) {
+    :root { --u: min(100vw / 480, 100vh / 800); }
+}
+
+html { font-size: calc(var(--u) * 10); }
+body {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #fff;
+    color: var(--ink);
+    font-family: "Jost", "Segoe UI", Helvetica, Arial, sans-serif;
+}
+.container { align-items: stretch; }
+b { font-weight: 800; }
+
+.fr { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 0.7rem; min-height: 0; }
+
+/* Crisp white rounded card (no grey fill for e-ink clarity) */
+.card {
+    background: #fff;
+    border: 0.15rem solid var(--rule);
+    border-radius: 1.0rem;
+}
+
+/* ---------- Header ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; flex: none; }
+.heading { display: flex; align-items: baseline; gap: 1rem; min-width: 0; }
+.heading h1 {
+    margin: 0;
+    font-size: 2.35rem;
+    font-weight: 800;
+    line-height: 1.05;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.date { font-size: 1.55rem; font-weight: 700; white-space: nowrap; }
+.top-right { display: flex; gap: 0.6rem; align-items: center; flex: none; }
+.header-moon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+.refresh {
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+.stale {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #fff;
+    background: var(--bad);
+    padding: 0.1rem 0.8rem;
+    border-radius: 2rem;
+}
+
+/* ---------- Current Weather + 4x2 Metric Tiles ---------- */
+.now-row { display: flex; gap: 0.9rem; flex: none; min-height: 0; align-items: stretch; }
+.hero { flex: 0 0 auto; display: flex; align-items: center; gap: 1.65rem; margin-left: 1.2rem; min-width: 0; }
+.hero-visual { display: flex; flex-direction: column; align-items: center; flex: none; }
+.hero-icon { width: 8.2rem; height: 8.2rem; margin: -0.45rem 0 -0.25rem 0; object-fit: contain; flex: none; }
+.hero-minmax { font-size: 1.45rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.hero-minmax .hi { color: var(--hot); }
+.hero-minmax .lo { color: var(--cold); }
+.hero-main { min-width: 0; }
+.hero-temp { display: flex; align-items: flex-start; line-height: 0.9; white-space: nowrap; }
+.hero-temp .val { font-size: 5.4rem; font-weight: 800; letter-spacing: -0.2rem; }
+.hero-temp .deg { font-size: 2.05rem; font-weight: 700; margin: 0.35rem 0 0 0.2rem; }
+.hero-temp .trend { font-size: 2.45rem; font-weight: 900; margin: 0.2rem 0 0 0.2rem; -webkit-text-stroke: 0.07rem currentColor; }
+.t-up { color: var(--hot); }
+.t-down { color: var(--cold); }
+.t-stable { color: var(--ink-2); }
+.hero-text { font-size: 1.65rem; font-weight: 800; color: var(--warm); margin-top: 0.25rem; white-space: nowrap; }
+.hero-sub { font-size: 1.4rem; font-weight: 700; margin-top: 0.15rem; white-space: nowrap; }
+
+.metrics {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    grid-auto-rows: 1fr;
+    justify-content: end;
+    column-gap: 2.35rem;
+    row-gap: 0.95rem;
+    margin-right: 1.2rem;
+    min-width: 0;
+}
+.metrics.c3 { grid-template-columns: repeat(3, auto); }
+.metrics.c2, .metrics.c1 { grid-template-columns: repeat(2, auto); }
+
+.tile {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.2rem 0;
+    min-width: 0;
+}
+.tile-icon { width: 2.6rem; height: 2.6rem; object-fit: contain; flex: none; }
+.tile-body { min-width: 0; line-height: 1.1; }
+.tile-label {
+    font-size: 1.08rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tile-value { font-size: 1.75rem; font-weight: 900; white-space: nowrap; }
+.tile-value small { font-size: 1.12rem; font-weight: 800; margin-left: 0.15rem; color: var(--ink); }
+.tile-trend { font-style: normal; font-size: 1.6rem; font-weight: 900; margin-left: 0.2rem; -webkit-text-stroke: 0.05rem currentColor; }
+.tile-extra {
+    font-size: 1.15rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Semantic tones for metric tiles (AQI, UV, Rain, Sun, Pressure, Wind) */
+.tone-warm     { color: var(--warm); }
+.tone-cool     { color: var(--cold); }
+.tone-rain     { color: var(--rain); }
+.tone-good     { color: var(--good); }
+.tone-fair     { color: var(--fair); }
+.tone-moderate { color: var(--warm); }
+.tone-poor,
+.tone-bad      { color: var(--bad); }
+.tone-neutral  { color: var(--ink-2); }
+
+/* ---------- Compact Graph (-24h / +24h, borderless) ---------- */
+.graph {
+    flex: 0 1 12.6rem;
+    min-height: 11.2rem;
+    max-height: 12.8rem;
+    display: flex;
+    flex-direction: column;
+    margin: auto 1.2rem 0.55rem;
+}
+.fg-plot { position: relative; flex: 1; min-height: 5rem; border-bottom: 0.1rem solid var(--ink); }
+.fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.zero-lbl {
+    position: absolute;
+    left: 0.25rem;
+    transform: translateY(-50%);
+    font-size: 1.14rem;
+    font-weight: 900;
+    color: var(--ink-2);
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
+}
+
+.mk { position: absolute; transform: translate(-50%, -50%); line-height: 1; }
+.mk i { display: none; }
+.mk b {
+    position: absolute;
+    left: 50%;
+    font-size: 1.35rem;
+    font-weight: 900;
+    white-space: nowrap;
+    color: var(--warm);
+    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
+}
+.mk.fut b { color: var(--cold); }
+.mk-now i, .mk-max i, .mk-min i {
+    display: block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 0.14rem solid #fff;
+    box-shadow: 0 0 0 0.1rem var(--ink);
+}
+.mk-now b { font-size: 1.55rem; font-weight: 900; color: var(--ink); }
+.mk-max b, .mk.fut.mk-max b { font-size: 1.45rem; font-weight: 900; color: var(--hot); }
+.mk-min b, .mk.fut.mk-min b { font-size: 1.45rem; font-weight: 900; color: var(--cold); }
+.mk-max i { background: var(--hot); box-shadow: 0 0 0 0.14rem var(--hot); }
+.mk-min i { background: var(--cold); box-shadow: 0 0 0 0.14rem var(--cold); }
+.pos-up b      { transform: translate(-50%, -158%); }
+.pos-down b    { transform: translate(-50%, 65%); }
+.pos-upleft b  { transform: translate(-110%, -125%); }
+.pos-upright b { transform: translate(10%, -125%); }
+.mk-now.pos-upleft b  { transform: translate(-122%, -135%); }
+.mk-now.pos-upright b { transform: translate(22%, -135%); }
+
+.rl {
+    position: absolute;
+    transform: translate(-50%, -0.2rem);
+    font-size: 1.18rem;
+    font-weight: 900;
+    color: var(--rain);
+    line-height: 1.05;
+    white-space: nowrap;
+    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
+}
+
+/* Hours right below baseline (aligned with weather icons), icons below hours */
+.fg-hours { position: relative; height: 1.45rem; flex: none; margin-top: 0.15rem; }
+.fg-hours span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 1.14rem;
+    font-weight: 800;
+    white-space: nowrap;
+    line-height: 1.45rem;
+}
+.fg-hours span.day { font-weight: 900; text-transform: uppercase; font-size: 1.18rem; }
+.fg-hours span.now { color: #fff; background: var(--ink); padding: 0 0.48rem; border-radius: 1rem; font-size: 1.16rem; }
+
+.fg-icons { position: relative; height: 2.15rem; flex: none; margin-top: 0.1rem; }
+.fg-icons img { position: absolute; top: 0; width: 2.15rem; height: 2.15rem; transform: translateX(-50%); object-fit: contain; }
+
+/* ---------- Bottom Row: 4-day Forecast Cards (Left) + Netatmo Sensors (Right) ---------- */
+.bottom { display: flex; gap: 0.65rem; flex: 0 0 14.2rem; height: 14.2rem; min-height: 0; align-items: stretch; }
+
+.forecast { flex: 1 1 56%; display: flex; gap: 0.45rem; min-width: 0; }
+.forecast .day {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem 0.35rem 0.45rem;
+}
+.day-label { font-size: 1.45rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04rem; line-height: 1.05; }
+.day-icon { width: 4.2rem; height: 4.2rem; object-fit: contain; flex: none; margin-top: auto; }
+.day-temps { display: flex; gap: 0.55rem; align-items: baseline; font-size: 1.9rem; font-weight: 900; line-height: 1; margin: 0.35rem 0 auto; }
+.day-temps .hi { color: var(--hot); }
+.day-temps .lo { color: var(--cold); }
+
+.day-sep { width: 84%; height: 0.1rem; background: var(--div); margin-bottom: 0.45rem; flex: none; }
+
+.day-foot {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 90%;
+    height: 1.95rem;
+    flex: none;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+.day-foot span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.mini { width: 1.45rem; height: 1.45rem; object-fit: contain; }
+.mini-moon { width: 1.85rem; height: 1.85rem; object-fit: contain; }
+
+/* Right Panel: 1-2 sensors beside forecast, or 1-4 sensors in columns when forecast is hidden */
+.rooms-cards {
+    flex: 1 1 44%;
+    display: flex;
+    gap: 0.45rem;
+    min-width: 0;
+}
+.rooms-cards.full { flex: 1 1 100%; gap: 0.6rem; }
+.rcard {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem 0.45rem 0.45rem;
+}
+.rcard-name {
+    font-size: 1.5rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04rem;
+    line-height: 1.05;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rcard-temp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: auto 0;
+    font-size: 3.8rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+}
+.rcard-temp i {
+    font-style: normal;
+    font-size: 2.7rem;
+    font-weight: 900;
+    margin-left: 0.2rem;
+    -webkit-text-stroke: 0.07rem currentColor;
+}
+.rcard-meta {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.6rem;
+    width: 94%;
+    height: 1.95rem;
+    flex: none;
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+.rcard-meta small { font-size: 1.08rem; font-weight: 800; margin-left: 0.1rem; }
+.rcard-hum { display: inline-flex; align-items: center; gap: 0.18rem; color: var(--cold); }
+
+/* Multi-column sizing (2 cols beside forecast, or 3-4 cols full width) */
+.rooms-cards.n2:not(.full) .rcard,
+.rooms-cards.n4 .rcard { padding: 0.5rem 0.3rem 0.45rem; }
+.rooms-cards.n2:not(.full) .rcard-name,
+.rooms-cards.n4 .rcard-name { font-size: 1.38rem; }
+.rooms-cards.n2:not(.full) .rcard-temp,
+.rooms-cards.n4 .rcard-temp { font-size: 2.8rem; }
+.rooms-cards.n2:not(.full) .rcard-temp i,
+.rooms-cards.n4 .rcard-temp i { font-size: 2.0rem; margin-left: 0.12rem; -webkit-text-stroke: 0.06rem currentColor; }
+.rooms-cards.n2:not(.full) .rcard-meta,
+.rooms-cards.n4 .rcard-meta { gap: 0.55rem; font-size: 1.22rem; }
+.rooms-cards.n2:not(.full) .rcard-meta small,
+.rooms-cards.n4 .rcard-meta small { font-size: 0.98rem; }
+.rooms-cards.n2:not(.full) .r-co2 i,
+.rooms-cards.n4 .r-co2 i { width: 0.8rem; height: 0.8rem; margin-right: 0.2rem; }
+.rooms-cards.n2:not(.full) .co2-poor,
+.rooms-cards.n4 .co2-poor { padding: 0.04rem 0.35rem; }
+
+.rooms-cards.n3 .rcard-temp { font-size: 3.2rem; }
+.rooms-cards.n3 .rcard-temp i { font-size: 2.3rem; }
+.rooms-cards.n3 .rcard-meta { gap: 1.0rem; font-size: 1.32rem; }
+
+/* Right Panel: 3 or 4 Netatmo Indoor Sensors (compact rows) */
+.rooms {
+    flex: 1 1 44%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    min-width: 0;
+    padding: 0.35rem 0.7rem;
+}
+.room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.0rem 7.6rem 4.2rem;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1.42rem;
+    font-weight: 800;
+    line-height: 1.3;
+    padding: 0.22rem 0;
+    white-space: nowrap;
+}
+.room + .room { border-top: 0.12rem solid var(--div); }
+.r-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.r-temp { font-weight: 900; font-size: 1.6rem; text-align: right; display: inline-flex; justify-content: flex-end; align-items: center; }
+.r-temp i {
+    display: inline-block;
+    width: 1.5rem;
+    text-align: center;
+    font-style: normal;
+    font-size: 1.85rem;
+    font-weight: 900;
+    line-height: 1;
+    margin-left: 0.12rem;
+    -webkit-text-stroke: 0.06rem currentColor;
+}
+.r-co2, .r-hum { text-align: right; }
+.r-hum { color: var(--cold); }
+.room small { font-size: 1.05rem; font-weight: 800; margin-left: 0.1rem; }
+
+/* Semantic CO2 coloring */
+.r-co2 i {
+    display: inline-block;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+    margin-right: 0.3rem;
+    vertical-align: middle;
+    background: var(--div);
+}
+.co2-good { color: var(--good); }
+.co2-good i { background: var(--good); }
+.co2-fair { color: var(--warm); }
+.co2-fair i { background: var(--warm); }
+.co2-poor {
+    display: inline-block;
+    justify-self: end;
+    background: var(--bad);
+    color: #fff;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.4rem;
+    font-weight: 900;
+}
+.co2-poor i { display: none; }
+.co2-poor small { color: #fff; }
+
+.rooms.n4 .room { font-size: 1.4rem; line-height: 1.25; }
+.rooms.n4 .r-temp { font-size: 1.55rem; }
+
+/* ---------- Portrait (480x800) ---------- */
+@media (orientation: portrait) {
+    .now-row { flex-direction: column; gap: 0.7rem; }
+    .hero { justify-content: center; margin-left: 0; }
+    .metrics { grid-template-columns: repeat(4, 1fr); justify-content: stretch; column-gap: 0.5rem; margin-right: 0; }
+    .tile { flex-direction: column; text-align: center; gap: 0.12rem; padding: 0.4rem 0.25rem; }
+    .graph { flex: 0 1 14.5rem; min-height: 13.5rem; max-height: 15.5rem; margin: auto 0.6rem; }
+    .fg-icons img.minor, .fg-hours span.minor, .fg-hours span.near { display: none; }
+    .bottom { flex-direction: column; gap: 0.7rem; flex: 1 1 auto; height: auto; }
+    .forecast { flex: none; min-height: 15rem; }
+    .rooms-cards { flex: none; min-height: 13.5rem; }
+    .rooms-cards.n3, .rooms-cards.n4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; flex: 1 1 auto; }
+    .rooms-cards.n3 .rcard:last-child { grid-column: 1 / -1; }
+    .rooms { flex: 1 1 auto; padding: 0.45rem 0.85rem; }
+    .day-icon { width: 4.2rem; height: 4.2rem; }
+    .room { padding: 0.35rem 0; font-size: 1.5rem; }
+}

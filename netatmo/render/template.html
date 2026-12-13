@@ -1,0 +1,127 @@
+{% extends "plugin.html" %}
+
+{% macro ico(name, cls="ico") -%}
+<img class="{{ cls }}" src="{{ icons_dir }}/{{ name }}.png" alt="">
+{%- endmacro %}
+
+{% block content %}
+<div class="fr">
+
+    <header class="top">
+        <div class="heading">
+            <h1>{{ station_name }}</h1>
+            <span class="date">{{ date_text }}</span>
+        </div>
+        <div class="top-right">
+            {% if header_moon %}
+            <span class="header-moon">{{ ico(header_moon.icon, "mini") }}{{ header_moon.illumination }}%</span>
+            {% endif %}
+            {% if stale %}<span class="stale">{{ t.stale }}</span>{% endif %}
+            {% if show_refresh_time %}<span class="refresh">&#8635; {{ refresh_clock }}</span>{% endif %}
+        </div>
+    </header>
+
+    {% if outdoor or tiles %}
+    <section class="now-row">
+        {% if outdoor %}
+        <div class="hero">
+            <div class="hero-visual">
+                {% if outdoor.icon %}{{ ico(outdoor.icon, "hero-icon") }}{% endif %}
+                <div class="hero-minmax"><b class="lo">{{ outdoor.min }}&deg;</b> / <b class="hi">{{ outdoor.max }}&deg;</b></div>
+            </div>
+            <div class="hero-main">
+                <div class="hero-temp">
+                    <span class="val">{{ outdoor.temp }}</span><span class="deg">{{ units.temp }}</span>
+                    {% if outdoor.trend %}<span class="trend t-{{ outdoor.trend_dir }}">{{ outdoor.trend }}</span>{% endif %}
+                </div>
+                {% if outdoor.condition %}<div class="hero-text">{{ outdoor.condition }}</div>{% endif %}
+                <div class="hero-sub">{{ t.feels_like }} <b>{{ outdoor.feels_like }}&deg;</b></div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if tiles %}
+        <div class="metrics c{{ ((tiles|length) / 2)|round(0, 'ceil')|int }}">
+            {% for m in tiles %}
+            <div class="tile">
+                {{ ico(m.icon, "tile-icon") }}
+                <div class="tile-body">
+                    <div class="tile-label">{{ m.label }}</div>
+                    <div class="tile-value{% if m.color_value %} tone-{{ m.tone }}{% endif %}">{{ m.value }}{% if m.unit %}<small>{{ m.unit }}</small>{% endif %}{% if m.trend %}<i class="tile-trend t-{{ m.trend_dir }}">{{ m.trend }}</i>{% endif %}</div>
+                    {% if m.extra %}<div class="tile-extra tone-{{ m.tone }}">{{ m.extra }}</div>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if graph %}
+    <section class="graph">
+        <div class="fg-plot">
+            {{ graph.svg|safe }}
+            {% if graph.zero_y is not none %}<span class="zero-lbl" style="top: {{ graph.zero_y }}%;">{{ graph.zero_label }}</span>{% endif %}
+            {% for m in graph.marks %}<span class="mk mk-{{ m.kind }} pos-{{ m.pos }}{% if m.x > 50 %} fut{% endif %}" style="left: {{ m.x }}%; top: {{ m.y }}%;"><i></i><b>{{ m.label }}</b></span>{% endfor %}
+            {% for r in graph.rain_labels %}<span class="rl" style="left: {{ r.x }}%; bottom: {{ r.bottom }}%;">{{ r.label }}</span>{% endfor %}
+        </div>
+        <div class="fg-hours">{% for c in graph.hours %}<span class="{% if c.day %}day{% endif %}{% if c.now %} now{% endif %}{% if c.minor %} minor{% endif %}{% if c.near %} near{% endif %}" style="left: {{ c.x }}%;">{{ c.label }}</span>{% endfor %}</div>
+        {% if graph.icons %}
+        <div class="fg-icons">{% for c in graph.icons %}<img{% if c.minor %} class="minor"{% endif %} src="{{ icons_dir }}/{{ c.icon }}.png" alt="" style="left: {{ c.x }}%;">{% endfor %}</div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if days or indoor %}
+    <section class="bottom">
+        {% if days %}
+        <div class="forecast">
+            {% for d in days %}
+            <div class="card day">
+                <div class="day-label">{{ d.date_label }}</div>
+                {{ ico(d.icon, "day-icon") }}
+                <div class="day-temps"><span class="lo">{{ d.temp_min }}&deg;</span><b class="hi">{{ d.temp_max }}&deg;</b></div>
+                {% if d.moon %}
+                <div class="day-sep"></div>
+                <div class="day-foot">
+                    <span class="day-moon">{{ ico(d.moon.icon, "mini-moon") }}{{ d.moon.illumination }}%</span>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if indoor %}
+        {% if not days or indoor|length <= 2 %}
+        <div class="rooms-cards n{{ indoor|length }}{% if not days %} full{% endif %}">
+            {% for s in indoor %}
+            <div class="card rcard">
+                <div class="rcard-name">{{ s.name }}</div>
+                <div class="rcard-temp">{{ s.temp }}&deg;{% if s.trend %}<i class="t-{{ s.trend_dir }}">{{ s.trend }}</i>{% endif %}</div>
+                <div class="day-sep"></div>
+                <div class="rcard-meta">
+                    <span class="r-co2 co2-{{ s.co2_status }}"><i></i>{{ s.co2 }}<small>ppm</small></span>
+                    <span class="rcard-hum">{{ ico("humidity", "mini") }}{{ s.humidity }}<small>%</small></span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card rooms n{{ indoor|length }}">
+            {% for s in indoor %}
+            <div class="room">
+                <span class="r-name">{{ s.name }}</span>
+                <span class="r-temp">{{ s.temp }}&deg;<i class="t-{{ s.trend_dir }}">{{ s.trend }}</i></span>
+                <span class="r-co2 co2-{{ s.co2_status }}"><i></i>{{ s.co2 }}<small>ppm</small></span>
+                <span class="r-hum">{{ s.humidity }}<small>%</small></span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
+    </section>
+    {% endif %}
+
+</div>
+{% endblock %}
