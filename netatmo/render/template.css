@@ -165,14 +165,13 @@ b { font-weight: 800; }
 .fg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .zero-lbl {
     position: absolute;
-    left: 0.25rem;
-    transform: translateY(-50%);
-    font-size: 1.14rem;
+    left: -0.25rem;
+    transform: translate(-100%, -50%);
+    font-size: 1.08rem;
     font-weight: 900;
     color: var(--ink-2);
     line-height: 1;
     white-space: nowrap;
-    text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff;
 }
 
 .mk { position: absolute; transform: translate(-50%, -50%); line-height: 1; }
@@ -427,6 +426,7 @@ b { font-weight: 800; }
     .metrics { grid-template-columns: repeat(4, 1fr); justify-content: stretch; column-gap: 0.5rem; margin-right: 0; }
     .tile { flex-direction: column; text-align: center; gap: 0.12rem; padding: 0.4rem 0.25rem; }
     .graph { flex: 0 1 14.5rem; min-height: 13.5rem; max-height: 15.5rem; margin: auto 0.6rem; }
+    .zero-lbl { left: 0.25rem; transform: translateY(-50%); text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff; }
     .fg-icons img.minor, .fg-hours span.minor, .fg-hours span.near { display: none; }
     .bottom { flex-direction: column; gap: 0.7rem; flex: 1 1 auto; height: auto; }
     .forecast { flex: none; min-height: 15rem; }

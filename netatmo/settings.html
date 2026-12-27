@@ -31,7 +31,28 @@
     <label class="form-label">Display:</label>
     <div class="form-group"><input type="checkbox" data-flag="displayRefreshTime"><span>Refresh time</span></div>
     <div class="form-group"><input type="checkbox" data-flag="show_forecast"><span>4-day forecast</span></div>
-    <div class="form-group"><input type="checkbox" data-flag="show_graph"><span>Temperature graph (-24h / +24h)</span></div>
+    <div class="form-group">
+        <input type="checkbox" data-flag="show_graph"><span>Temperature graph</span>
+        <span>from -</span>
+        <select id="graphPastHours" name="graphPastHours" class="form-input">
+            <option value="0">0</option>
+            <option value="3">3</option>
+            <option value="6">6</option>
+            <option value="12">12</option>
+            <option value="18">18</option>
+            <option value="24">24</option>
+        </select>
+        <span>h to +</span>
+        <select id="graphFutureHours" name="graphFutureHours" class="form-input">
+            <option value="0">0</option>
+            <option value="3">3</option>
+            <option value="6">6</option>
+            <option value="12">12</option>
+            <option value="18">18</option>
+            <option value="24">24</option>
+        </select>
+        <span>h</span>
+    </div>
     <div class="form-group">
         <input type="checkbox" data-flag="displayGraphIcons"><span>Graph icons every</span>
         <select id="graphIconStep" name="graphIconStep" class="form-input">
@@ -101,11 +122,18 @@
         if (cb.form) cb.form.addEventListener('reset', () => setTimeout(() => { hidden.value = cb.checked ? 'true' : 'false'; }));
     });
 
-    ['language', 'units', 'latitude', 'longitude', 'station_name', 'graphIconStep',
+    ['language', 'units', 'latitude', 'longitude', 'station_name',
+     'graphPastHours', 'graphFutureHours', 'graphIconStep',
      'name_main_indoor', 'name_indoor_1', 'name_indoor_2', 'name_indoor_3'].forEach(name => {
         const el = document.querySelector(`[name="${name}"]`);
         if (el && settings[name] !== undefined) el.value = settings[name];
     });
+    if (settings.graphPastHours === undefined || settings.graphPastHours === '') {
+        document.getElementById('graphPastHours').value = '24';
+    }
+    if (settings.graphFutureHours === undefined || settings.graphFutureHours === '') {
+        document.getElementById('graphFutureHours').value = '24';
+    }
     if (!settings.graphIconStep) document.getElementById('graphIconStep').value = '3';
 
     function validCoord(value, min, max) {

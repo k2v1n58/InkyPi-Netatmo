@@ -1,9 +1,10 @@
-"""-24h / +24h temperature and rain graph for Netatmo + Open-Meteo.
+"""Configurable past/future temperature and rain graph for Netatmo + Open-Meteo.
 
-Left half (-24h -> Now): outdoor temperatures measured by the Netatmo outdoor
-module (or Open-Meteo fallback) and measured rain from the Netatmo rain gauge.
-Right half (Now -> +24h): hourly temperature and precipitation forecast from
-Open-Meteo.
+Left side (past_hours -> Now): outdoor temperatures measured by the Netatmo
+outdoor module (or Open-Meteo fallback) and measured rain from the Netatmo rain
+gauge.
+Right side (Now -> future_hours): hourly temperature and precipitation forecast
+from Open-Meteo.
 Hourly weather icons come from Open-Meteo hourly data (past hours included),
 and clock ticks align automatically with the chosen icon interval.
 When temperatures cross freezing (0°C / 32°F), a dashed zero line is drawn and
@@ -74,7 +75,8 @@ def _fmt_temp(v):
 
 def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_future=None,
                 rain_fmt=None, hour_fmt="%H:00", days_abbr=None, now_label="Now",
-                span_hours=24, icon_step=3, show_icons=True, zero=0.0):
+                span_hours=24, past_hours=None, future_hours=None,
+                icon_step=3, show_icons=True, zero=0.0):
     """Builds graph data for template.html, or returns None if nothing to plot.
 
     past / future: sorted [(ts, temp)] in display units; `past` ends with the live
@@ -82,18 +84,24 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     hourly: helpers.hourly_series() entries for weather icons.
     rain_past / rain_future: [(ts, mm)] rain measurements and forecasts.
     rain_fmt: callable mm -> formatted string in display units.
+    past_hours / future_hours: hours before/after Now (0..24 each; default `span_hours`).
     icon_step: place weather icons every N hours (2, 3, 4, 6, 12).
     zero: freezing/zero reference value in display units (0.0 for °C, 32.0 for °F).
     """
-    span = span_hours * 3600
-    start, end = now_ts - span, now_ts + span
+    past_h = span_hours if past_hours is None else max(0, min(int(past_hours), 24))
+    future_h = span_hours if future_hours is None else max(0, min(int(future_hours), 24))
+    total_hours = past_h + future_h
+    if total_hours <= 0:
+        return None
+    start, end = now_ts - past_h * 3600, now_ts + future_h * 3600
+    now_pct = round(past_h / total_hours * 100, 2)
     icon_step = max(int(icon_step or 3), 1)
 
     past_all = sorted((ts, v) for ts, v in past if v is not None and ts <= now_ts)
     past = [(ts, v) for ts, v in past_all if ts >= start]
     # Anchor left edge at `start` (interpolate if data exists before `start`, or
     # extend cleanly if the oldest hourly reading is within 2h of `start`).
-    if past and past[0][0] > start:
+    if past_h > 0 and past and past[0][0] > start:
         v_start = _interp(past_all, start)
         if v_start is not None:
             past = [(start, v_start)] + past
@@ -103,15 +111,15 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     # Skip forecast points too close (< 30 min) to `now_ts` when bridging from live
     # Netatmo reading, preventing a sharp vertical step right at "Now".
     future_all = sorted((ts, v) for ts, v in future if v is not None and ts > now_ts)
-    future_in = [(ts, v) for ts, v in future_all if ts <= end]
-    if past and past[-1][0] == now_ts:
+    future_in = [(ts, v) for ts, v in future_all if ts <= end] if future_h > 0 else []
+    if future_h > 0 and future_in and past and past[-1][0] == now_ts:
         bridged = [p for p in future_in if p[0] >= now_ts + 1800]
         future = [past[-1]] + (bridged or future_in)
     else:
         future = future_in
     # Anchor right edge at `end` (interpolate if forecast extends past `end`, or
     # extend cleanly if the last forecast hour is within 2h of `end`).
-    if future and future[-1][0] < end:
+    if future_h > 0 and future and future[-1][0] < end:
         v_end = _interp(future_all, end)
         if v_end is not None:
             future = future + [(end, v_end)]
@@ -211,7 +219,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
     wet = [(ts, mm, side) for ts, mm, side in rain if mm >= 0.1]
     if wet:
         scale = max(1.0, max(mm for _, mm, _ in wet))
-        bar_w = max(W / (2 * span_hours) - 2, 4.0)
+        bar_w = min(max(W / total_hours - 2, 4.0), 34.0)
         for ts, mm, _side in wet:
             bh = max(mm / scale * RAIN_MAX, 3.0)
             rx = x_of(ts) - bar_w / 2
@@ -254,19 +262,20 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
             f'<path d="{future_path}" fill="none" stroke="{COLOR_FUTURE}" stroke-width="1.5" '
             f'stroke-dasharray="5,3.5" {stroke}/>'
         )
-    nx = x_of(now_ts)
-    parts.append(
-        f'<line x1="{nx:.1f}" y1="0" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.0" '
-        f'stroke-dasharray="4,3" vector-effect="non-scaling-stroke"/>'
-    )
+    if 0 < now_pct < 100:
+        nx = x_of(now_ts)
+        parts.append(
+            f'<line x1="{nx:.1f}" y1="0" x2="{nx:.1f}" y2="{H}" stroke="#000" stroke-width="1.0" '
+            f'stroke-dasharray="4,3" vector-effect="non-scaling-stroke"/>'
+        )
 
     svg = (
         f'<svg class="fg-svg" viewBox="0 0 {W} {H}" preserveAspectRatio="none" '
         f'xmlns="http://www.w3.org/2000/svg">{"".join(parts)}</svg>'
     )
 
-    # ---- Temperature markers: Now, Max, Min, then every 6h (de-duplicated)
-    def mark(kind, ts, v, pos=None):
+    # ---- Temperature markers: Now, Max, Min, then intermediate steps (de-duplicated)
+    def mark(kind, ts, v, pos=None, clamp=True):
         y = y_of(v)
         if pos is None:
             yp, yn = _interp(allpts, ts - 3600), _interp(allpts, ts + 3600)
@@ -276,20 +285,27 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                 y_of(yn) if yn is not None else None,
             )
         x_raw = pct(x_of(ts), W)
+        x = round(min(max(x_raw, 2.5), 97.5), 2) if clamp else x_raw
         return {
             "kind": kind,
-            "x": round(min(max(x_raw, 2.5), 97.5), 2),
+            "x": x,
             "y": pct(y, H),
             "label": _fmt_temp(v),
             "pos": pos,
+            "fut": ts > now_ts,
         }
 
     marks = []
     now_val = _interp(allpts, now_ts)
     if now_val is not None:
-        yp, yn = _interp(allpts, now_ts - 3600), _interp(allpts, now_ts + 3600)
-        now_pos = "upleft" if (yp is None or yn is None or yn >= yp) else "upright"
-        marks.append(mark("now", now_ts, now_val, now_pos))
+        if now_pct < 10:
+            now_pos = "upright"
+        elif now_pct > 90:
+            now_pos = "upleft"
+        else:
+            yp, yn = _interp(allpts, now_ts - 3600), _interp(allpts, now_ts + 3600)
+            now_pos = "upleft" if (yp is None or yn is None or yn >= yp) else "upright"
+        marks.append(mark("now", now_ts, now_val, now_pos, clamp=False))
 
     i_max, i_min = temps.index(tmax), temps.index(tmin)
     for kind, i in (("max", i_max), ("min", i_min)):
@@ -302,20 +318,22 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
 
     # ---- Clock ticks aligned with icon_step (2h -> 4h ticks, 3h -> 3h, 4h -> 4h, 6h -> 6h, 12h -> 6h)
     hour_step = 3 if not show_icons else (4 if icon_step == 2 else (6 if icon_step >= 12 else icon_step))
+    mark_step = 2 if total_hours <= 12 else (3 if total_hours <= 24 else 6)
+    now_pill_x = round(min(max(now_pct, 3.0), 97.0), 2)
     hours, icons = [], []
     first_hour = (start // 3600 + 1) * 3600
     for ts in range(int(first_hour), int(end), 3600):
         local = datetime.fromtimestamp(ts, tz)
         x = pct(x_of(ts), W)
-        if local.hour % 6 == 0 and all(abs(x - m["x"]) > 8.5 for m in marks):
+        if local.hour % mark_step == 0 and all(abs(x - m["x"]) > 8.5 for m in marks):
             v = _interp(allpts, ts)
             if v is not None:
                 marks.append(mark("step", ts, v))
-        if local.hour % hour_step == 0 and 2.5 <= x <= 97.5 and abs(x - 50) > 5.4:
+        if local.hour % hour_step == 0 and 2.5 <= x <= 97.5 and abs(x - now_pill_x) > 5.4:
             is_minor = (hour_step < 6) and (local.hour % (hour_step * 2) != 0)
             if local.hour == 0 and days_abbr:
                 hours.append({"x": x, "label": days_abbr[local.weekday()], "day": True,
-                              "minor": False, "near": abs(x - 50) < 9.5})
+                              "minor": False, "near": abs(x - now_pill_x) < 9.5})
             else:
                 text = local.strftime(hour_fmt)
                 hours.append({
@@ -323,9 +341,9 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                     "label": text.lstrip("0") if "%I" in hour_fmt else text,
                     "day": False,
                     "minor": is_minor,
-                    "near": abs(x - 50) < 9.5,
+                    "near": abs(x - now_pill_x) < 9.5,
                 })
-    hours.append({"x": 50.0, "label": now_label, "day": True, "now": True, "minor": False})
+    hours.append({"x": now_pill_x, "label": now_label, "day": True, "now": True, "minor": False})
 
     # ---- Weather icons (every `icon_step` hours) from Open-Meteo hourly data
     if show_icons:
@@ -350,6 +368,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
         "rain_labels": rain_labels,
         "zero_y": pct(y_zero, H) if crosses_zero else None,
         "zero_label": _fmt_temp(zero) if crosses_zero else None,
+        "now_x": now_pct,
         "has_past": len(past) >= 2,
         "has_future": len(future) >= 2,
     }

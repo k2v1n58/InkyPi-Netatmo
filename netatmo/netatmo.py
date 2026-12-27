@@ -344,25 +344,40 @@ class Netatmo(BasePlugin):
         # ---- Metric tiles (4x2 balanced grid: Sunrise, Sunset, Wind, Rain, Humidity, Pressure, UV, Air)
         tiles = self._build_tiles(om, outdoor, wind, rain, pressure, coords, units, time_fmt, tr, t)
 
-        # ---- Graph (-24h Netatmo or Open-Meteo fallback / +24h Open-Meteo)
+        # ---- Graph (configurable -past_hours Netatmo/fallback to +future_hours Open-Meteo)
         graph = None
         if show_graph:
+            def _clamp_hours(key, default=24):
+                raw = settings.get(key)
+                if raw is None or str(raw).strip() == "":
+                    return default
+                try:
+                    return max(0, min(int(raw), 24))
+                except (TypeError, ValueError):
+                    return default
+
+            past_hours = _clamp_hours("graphPastHours", 24)
+            future_hours = _clamp_hours("graphFutureHours", 24)
+
             past = []
             if use_netatmo_outdoor and outdoor_dash.get("Temperature") is not None:
-                raw = self._temperature_history(device_config, device, outdoor_module)
+                raw = self._temperature_history(device_config, device, outdoor_module) if past_hours > 0 else []
                 past = h.merge_current_reading(
                     [(ts, h.conv_temp(v, units)) for ts, v in raw],
                     now_ts,
                     h.conv_temp(outdoor_dash.get("Temperature"), units),
                 )
             elif hourly:
-                past = [(e["ts"], e["temp"]) for e in hourly if e["temp"] is not None and now_ts - 26 * 3600 <= e["ts"] <= now_ts]
+                past = ([(e["ts"], e["temp"]) for e in hourly if e["temp"] is not None and now_ts - 26 * 3600 <= e["ts"] <= now_ts]
+                        if past_hours > 0 else [])
                 om_now_t = h.to_float(om_cur.get("temperature_2m"))
                 if om_now_t is not None:
                     past = h.merge_current_reading(past, now_ts, om_now_t)
 
-            rain_future = list(future_precip)
-            if use_netatmo_rain and rain_dash:
+            rain_future = list(future_precip) if future_hours > 0 else []
+            if past_hours <= 0:
+                rain_past = []
+            elif use_netatmo_rain and rain_dash:
                 rain_past = self._rain_history(device_config, device, rain_module)
             else:
                 rain_past = [(e["ts"], e["precip"]) for e in hourly if e["precip"] and e["ts"] <= now_ts]
@@ -379,6 +394,8 @@ class Netatmo(BasePlugin):
                 hour_fmt="%I %p" if "%I" in time_fmt else "%H:00",
                 days_abbr=tr.get("days_abbr"),
                 now_label=t.get("now", "Now"),
+                past_hours=past_hours,
+                future_hours=future_hours,
                 icon_step=icon_step,
                 show_icons=show_icons,
                 zero=32.0 if units == "imperial" else 0.0,

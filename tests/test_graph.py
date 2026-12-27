@@ -104,6 +104,41 @@ def test_zero_reference_and_negative_fill():
     assert 'url(#tg-past)' in g_cross["svg"] and 'url(#tg-past-neg)' in g_cross["svg"]
 
 
+def test_asymmetric_past_and_future_hours():
+    # -6h / +24h -> 30h total, Now sits at 6/30 = 20% from the left
+    g = _graph(past_hours=6, future_hours=24)
+    assert g["now_x"] == 20.0
+    now_mark = next(m for m in g["marks"] if m["kind"] == "now")
+    now_tick = next(c for c in g["hours"] if c.get("now"))
+    assert now_mark["x"] == 20.0 and now_tick["x"] == 20.0
+    # Future markers between 20% and 50% are tagged as future (blue), not past
+    mid_future = [m for m in g["marks"] if 25.0 < m["x"] < 50.0]
+    assert mid_future and all(m["fut"] for m in mid_future)
+
+    # Forecast-only (0h past, 24h future)
+    g_fut = _graph(past_hours=0, future_hours=24)
+    assert g_fut["now_x"] == 0.0 and not g_fut["has_past"] and g_fut["has_future"]
+    assert next(m for m in g_fut["marks"] if m["kind"] == "now")["pos"] == "upright"
+
+    # History-only (24h past, 0h future)
+    g_past = _graph(past_hours=24, future_hours=0)
+    assert g_past["now_x"] == 100.0 and g_past["has_past"] and not g_past["has_future"]
+    assert next(m for m in g_past["marks"] if m["kind"] == "now")["pos"] == "upleft"
+
+    # Both 0h -> nothing to plot
+    assert _graph(past_hours=0, future_hours=0) is None
+
+    # Hour ticks stay aligned with icons on asymmetric windows for 2h, 3h, 4h, 6h
+    for step in (2, 3, 4, 6):
+        ga = _graph(past_hours=6, future_hours=24, icon_step=step)
+        icon_xs = {c["x"] for c in ga["icons"]}
+        hour_xs = [c["x"] for c in ga["hours"] if not c.get("now")]
+        assert hour_xs and all(x in icon_xs for x in hour_xs)
+    ga2 = _graph(past_hours=6, future_hours=24, icon_step=2)
+    ga4 = _graph(past_hours=6, future_hours=24, icon_step=4)
+    assert len([c for c in ga2["hours"] if not c.get("now")]) == len([c for c in ga4["hours"] if not c.get("now")])
+
+
 def test_hourly_series_and_current_values():
     data = {
         "utc_offset_seconds": 0,
