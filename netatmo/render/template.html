@@ -65,7 +65,7 @@
             {% for m in graph.marks %}<span class="mk mk-{{ m.kind }} pos-{{ m.pos }}{% if m.fut %} fut{% endif %}" style="left: {{ m.x }}%; top: {{ m.y }}%;"><i></i><b>{{ m.label }}</b></span>{% endfor %}
             {% for r in graph.rain_labels %}<span class="rl" style="left: {{ r.x }}%; bottom: {{ r.bottom }}%;">{{ r.label }}</span>{% endfor %}
         </div>
-        <div class="fg-hours">{% for c in graph.hours %}<span class="{% if c.day %}day{% endif %}{% if c.now %} now{% endif %}{% if c.minor %} minor{% endif %}{% if c.near %} near{% endif %}" style="left: {{ c.x }}%;">{{ c.label }}</span>{% endfor %}</div>
+        <div class="fg-hours">{% for c in graph.hours %}<span class="{% if c.day %}day{% endif %}{% if c.now %} now{% endif %}{% if c.dot %} dot{% if c.mid %} mid{% endif %}{% endif %}{% if c.minor %} minor{% endif %}{% if c.near %} near{% endif %}" style="left: {{ c.x }}%;">{{ c.label }}</span>{% endfor %}</div>
         {% if graph.icons %}
         <div class="fg-icons">{% for c in graph.icons %}<img{% if c.minor %} class="minor"{% endif %} src="{{ icons_dir }}/{{ c.icon }}.png" alt="" style="left: {{ c.x }}%;">{% endfor %}</div>
         {% endif %}

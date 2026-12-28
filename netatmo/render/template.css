@@ -114,12 +114,12 @@ b { font-weight: 800; }
 
 .tile {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.45rem;
     padding: 0.2rem 0;
     min-width: 0;
 }
-.tile-icon { width: 2.6rem; height: 2.6rem; object-fit: contain; flex: none; }
+.tile-icon { width: 2.6rem; height: 2.6rem; margin-top: 0.2rem; object-fit: contain; flex: none; }
 .tile-body { min-width: 0; line-height: 1.1; }
 .tile-label {
     font-size: 1.08rem;
@@ -231,6 +231,19 @@ b { font-weight: 800; }
 }
 .fg-hours span.day { font-weight: 900; text-transform: uppercase; font-size: 1.18rem; }
 .fg-hours span.now { color: #fff; background: var(--ink); padding: 0 0.48rem; border-radius: 1rem; font-size: 1.16rem; }
+.fg-hours span.dot {
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 0.32rem;
+    height: 0.32rem;
+    border-radius: 50%;
+    background: var(--div);
+}
+.fg-hours span.dot.mid {
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--ink);
+}
 
 .fg-icons { position: relative; height: 2.15rem; flex: none; margin-top: 0.1rem; }
 .fg-icons img { position: absolute; top: 0; width: 2.15rem; height: 2.15rem; transform: translateX(-50%); object-fit: contain; }
@@ -424,7 +437,8 @@ b { font-weight: 800; }
     .now-row { flex-direction: column; gap: 0.7rem; }
     .hero { justify-content: center; margin-left: 0; }
     .metrics { grid-template-columns: repeat(4, 1fr); justify-content: stretch; column-gap: 0.5rem; margin-right: 0; }
-    .tile { flex-direction: column; text-align: center; gap: 0.12rem; padding: 0.4rem 0.25rem; }
+    .tile { flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 0.12rem; padding: 0.4rem 0.25rem; }
+    .tile-icon { margin-top: 0; }
     .graph { flex: 0 1 14.5rem; min-height: 13.5rem; max-height: 15.5rem; margin: auto 0.6rem; }
     .zero-lbl { left: 0.25rem; transform: translateY(-50%); text-shadow: -0.14rem 0 #fff, 0.14rem 0 #fff, 0 -0.14rem #fff, 0 0.14rem #fff; }
     .fg-icons img.minor, .fg-hours span.minor, .fg-hours span.near { display: none; }

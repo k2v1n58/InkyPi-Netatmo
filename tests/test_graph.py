@@ -51,13 +51,15 @@ def test_icon_step_and_hide_icons():
     assert len(g6["icons"]) == 8
     assert len(g12["icons"]) == 4
     assert g_off["icons"] == []
-    # Every non-Now clock tick aligns exactly with an icon when icon_step is 2, 3, or 4
+    # Every non-Now hour label aligns exactly with an icon when icon_step is 2, 3, or 4
     for g in (g2, g3, g4):
         icon_xs = {c["x"] for c in g["icons"]}
-        hour_xs = [c["x"] for c in g["hours"] if not c.get("now")]
+        hour_xs = [c["x"] for c in g["hours"] if not c.get("now") and not c.get("dot")]
         assert hour_xs and all(x in icon_xs for x in hour_xs)
-    # At 2h icons, clock ticks are spaced every 4h (1 label per 2 icons)
-    assert len([c for c in g2["hours"] if not c.get("now")]) == len([c for c in g4["hours"] if not c.get("now")])
+    # At 2h icons, clock labels are spaced every 4h (1 label per 2 icons) and midpoint dots align on odd 2h icons
+    assert len([c for c in g2["hours"] if not c.get("now") and not c.get("dot")]) == len([c for c in g4["hours"] if not c.get("now") and not c.get("dot")])
+    g2_mid_dots = [c["x"] for c in g2["hours"] if c.get("dot") and c.get("mid")]
+    assert g2_mid_dots and all(x in {c["x"] for c in g2["icons"]} for x in g2_mid_dots)
 
 
 def test_rain_one_label_per_spell_and_split_at_now():
@@ -132,11 +134,14 @@ def test_asymmetric_past_and_future_hours():
     for step in (2, 3, 4, 6):
         ga = _graph(past_hours=6, future_hours=24, icon_step=step)
         icon_xs = {c["x"] for c in ga["icons"]}
-        hour_xs = [c["x"] for c in ga["hours"] if not c.get("now")]
+        hour_xs = [c["x"] for c in ga["hours"] if not c.get("now") and not c.get("dot")]
         assert hour_xs and all(x in icon_xs for x in hour_xs)
     ga2 = _graph(past_hours=6, future_hours=24, icon_step=2)
     ga4 = _graph(past_hours=6, future_hours=24, icon_step=4)
-    assert len([c for c in ga2["hours"] if not c.get("now")]) == len([c for c in ga4["hours"] if not c.get("now")])
+    assert len([c for c in ga2["hours"] if not c.get("now") and not c.get("dot")]) == len([c for c in ga4["hours"] if not c.get("now") and not c.get("dot")])
+    # Midpoint dots appear between hour labels even when icons are hidden
+    assert any(c.get("dot") for c in ga2["hours"])
+    assert any(c.get("dot") for c in _graph(past_hours=6, future_hours=24, show_icons=False)["hours"])
 
 
 def test_hourly_series_and_current_values():

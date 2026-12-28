@@ -292,14 +292,15 @@ class NetatmoClient:
         if not device_id:
             return []
         end = int(time.time())
+        begin = (end // 3600 - hours) * 3600
         params = {
             "device_id": device_id,
             "scale": "1hour",
             "type": measure,
-            "date_begin": end - hours * 3600,
+            "date_begin": begin,
             "date_end": end,
             "optimize": "false",
-            "real_time": "true",  # timestamp in the middle of interval
+            "real_time": "false" if measure == "sum_rain" else "true",
         }
         if module_id:
             params["module_id"] = module_id

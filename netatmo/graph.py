@@ -212,8 +212,13 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
         )
 
     # ---- Rain bars (measured on the left, forecast on the right)
-    rain = ([(ts, mm, "past") for ts, mm in (rain_past or []) if start <= ts <= now_ts and mm]
+    # Snap hourly past rain buckets to exact hours so Netatmo bars align with hour ticks/dots
+    def _snap_hour(ts):
+        return int(round(ts / 3600) * 3600)
+
+    rain = ([(_snap_hour(ts), mm, "past") for ts, mm in (rain_past or []) if start <= ts <= now_ts and mm]
             + [(ts, mm, "future") for ts, mm in (rain_future or []) if now_ts < ts <= end and mm])
+    rain = [(ts, mm, side) for ts, mm, side in rain if start <= ts <= end]
     rain.sort()
     rain_labels = []
     wet = [(ts, mm, side) for ts, mm, side in rain if mm >= 0.1]
@@ -316,11 +321,12 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
         pos = "down" if kind == "max" else "up"
         marks.append(mark(kind, ts, allpts[i][1], pos))
 
-    # ---- Clock ticks aligned with icon_step (2h -> 4h ticks, 3h -> 3h, 4h -> 4h, 6h -> 6h, 12h -> 6h)
+    # ---- Clock labels (aligned with icon_step) + hourly dots on unlabeled hours
     hour_step = 3 if not show_icons else (4 if icon_step == 2 else (6 if icon_step >= 12 else icon_step))
     mark_step = 2 if total_hours <= 12 else (3 if total_hours <= 24 else 6)
     now_pill_x = round(min(max(now_pct, 3.0), 97.0), 2)
     hours, icons = [], []
+    label_xs = []
     first_hour = (start // 3600 + 1) * 3600
     for ts in range(int(first_hour), int(end), 3600):
         local = datetime.fromtimestamp(ts, tz)
@@ -331,6 +337,7 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                 marks.append(mark("step", ts, v))
         if local.hour % hour_step == 0 and 2.5 <= x <= 97.5 and abs(x - now_pill_x) > 5.4:
             is_minor = (hour_step < 6) and (local.hour % (hour_step * 2) != 0)
+            label_xs.append(x)
             if local.hour == 0 and days_abbr:
                 hours.append({"x": x, "label": days_abbr[local.weekday()], "day": True,
                               "minor": False, "near": abs(x - now_pill_x) < 9.5})
@@ -343,6 +350,23 @@ def build_graph(past, future, now_ts, tz, hourly=None, rain_past=None, rain_futu
                     "minor": is_minor,
                     "near": abs(x - now_pill_x) < 9.5,
                 })
+    # Hourly dots for unlabeled hours: show every 1h when spacing allows (>3.1%, <=32h),
+    # otherwise only exact-hour midpoints (e.g. +2h between 4h labels, +3h between 6h labels)
+    show_all_hourly = (100.0 / total_hours) > 3.1
+    for ts in range(int(first_hour), int(end), 3600):
+        local_h = datetime.fromtimestamp(ts, tz).hour
+        if local_h % hour_step == 0:
+            continue
+        is_mid = (hour_step % 2 == 0) and (local_h % (hour_step // 2) == 0)
+        if not show_all_hourly and not is_mid:
+            continue
+        dx = pct(x_of(ts), W)
+        if not (2.0 <= dx <= 98.0) or abs(dx - now_pill_x) <= 3.6:
+            continue
+        if any(abs(dx - lx) <= 3.0 for lx in label_xs):
+            continue
+        hours.append({"x": dx, "label": "", "day": False, "dot": True, "mid": is_mid,
+                      "minor": True, "near": abs(dx - now_pill_x) < 9.5})
     hours.append({"x": now_pill_x, "label": now_label, "day": True, "now": True, "minor": False})
 
     # ---- Weather icons (every `icon_step` hours) from Open-Meteo hourly data
